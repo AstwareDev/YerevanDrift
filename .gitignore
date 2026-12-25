@@ -1,0 +1,16 @@
+# made again by Unreal or by a build
+Binaries/
+Build/**/FileOpenOrder/
+DerivedDataCache/
+Intermediate/
+Saved/
+Plugins/**/Binaries/
+Plugins/**/Intermediate/
+*.bak
+*.sln
+*.slnx
+.vs/
+.vscode/
+.idea/
+# raw meshes and pictures the assets were imported from (4.8 GB)
+Import/
