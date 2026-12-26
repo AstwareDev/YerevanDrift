@@ -30,16 +30,13 @@ Changes made: scaled, merged, simplified for distance, materials rebuilt for Unr
 | lada2107 | [LADA 2107](https://sketchfab.com/3d-models/lada-2107-31201f80892b404a8e49c272490a664c) | tiunov.se | CC Attribution |
 | niva | [Lada Niva](https://sketchfab.com/3d-models/lada-niva-26ebf5872bce4ff4ad2baee41882d6b2) | Greg McKechnie | CC Attribution |
 | milano95 | [Milano '95 - Low poly model](https://sketchfab.com/3d-models/milano-95-low-poly-model-122a22d210234596ad23623588d0d166) | Daniel Zhabotinsky | CC Attribution |
-| maple | [Maple trees pack (lowpoly, game ready, LODs)](https://sketchfab.com/3d-models/maple-trees-pack-lowpoly-game-ready-lods-b5d2833c258f4054a01ee2b4ef85adf0) | LOLIPOP | CC Attribution |
-| linden | [Linden tree](https://sketchfab.com/3d-models/linden-tree-c0c3aa73cc9945d2a36c01a0d8d6d4bb) | Georgeous | CC Attribution |
-| cypress | [Cypress tree](https://sketchfab.com/3d-models/cypress-tree-249d8cb553a8469e9d645713f8e96ed1) | ElectroNick | CC Attribution |
-| poplar | [POPLAR TREE - HIGHT TEXTURE LOW-POLY MODEL](https://sketchfab.com/3d-models/poplar-tree-hight-texture-low-poly-model-ec7c1d301bbc43dca5fe5f0650148d13) | T_i_a_D | CC Attribution |
-| hedge | [Shrub tiles pack (3 vars, seamless)](https://sketchfab.com/3d-models/shrub-tiles-pack-3-vars-seamless-ce2fce219f634f328abc6280b2409613) | LOLIPOP | CC Attribution |
 | grass | [Grass pack (lowpoly, game-ready)](https://sketchfab.com/3d-models/grass-pack-lowpoly-game-ready-422f42f618d342c6958b02613dc57403) | LOLIPOP | CC Attribution |
 | barrier | [concrete road barrier photoscanned](https://sketchfab.com/3d-models/concrete-road-barrier-photoscanned-a09622c043724a1b92e7920b22edb6bf) | widthRider | CC Attribution |
 | lights | [Various Low-Poly Street Lights](https://sketchfab.com/3d-models/various-low-poly-street-lights-1173b0c4d9b0400bbeaafbee0e94ca59) | KMB3D | CC Attribution |
 | signs | [Modular Russian Road Signs Pack (URBAN)](https://sketchfab.com/3d-models/modular-russian-road-signs-pack-urban-5d6e2672d73c44b3b0f7bf62e43fad55) | Unka II | CC Attribution |
 | bench | [Bench](https://sketchfab.com/3d-models/bench-07fb4d364c0c4555a14c86e915542378) | Spark | CC Attribution |
+
+The trees and hedges are our own (tools/blender/trees): leaves scanned by [ambientCG](https://ambientcg.com) (LeafSet002, 004, 010, 014, 023), bark by [Poly Haven](https://polyhaven.com) (bark_platanus, japanese_camphor_bark), all CC0.
 
 ## Small street things
 
@@ -63,7 +60,9 @@ Bins, bollards, benches, bus shelters, drinking fountains and the rest are our o
 | Hits | [Freesound 271555](https://freesound.org/people/InspectorJ/sounds/271555/) | InspectorJ | CC BY 4.0 |
 | Hits | [Freesound 329503](https://freesound.org/people/YleArkisto/sounds/329503/) | YleArkisto | CC BY 4.0 |
 | Hits | [Freesound 583955](https://freesound.org/people/SoundsnapFX/sounds/583955/) | SoundsnapFX | CC BY 3.0 |
-| Wall scrape | [Freesound 541539](https://freesound.org/people/BruceFenn_190335/sounds/541539/) | BruceFenn_190335 | CC BY 3.0 |
+| Car body along a wall, screeching sheet metal | [Freesound 121677](https://freesound.org/people/Halleck/sounds/121677/) | Halleck | CC BY 4.0 |
+| Car body along a wall, hollow body (an oil drum dragged over concrete) | [Freesound 452647](https://freesound.org/people/kyles/sounds/452647/) | kyles | CC0 |
+| Car body along a wall, sharp grit | [Freesound 641048](https://freesound.org/people/magnuswaker/sounds/641048/) | magnuswaker | CC0 |
 | Engine start | [Freesound 487553](https://freesound.org/people/thepodcastdoctor/sounds/487553/) | thepodcastdoctor | CC0 |
 | Engine of the Ladas; low speeds of the McLaren (Renault 19) | [Freesound 141240](https://freesound.org/people/lovretta/sounds/141240/) | lovretta | CC0 |
 | Engine of the Camry (BMW M3 six) | [Freesound 415276](https://freesound.org/people/ikbenraar/sounds/415276/) | ikbenraar | CC BY 4.0 |

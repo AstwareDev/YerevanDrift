@@ -19,7 +19,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogCrash, Log, All);
 
 namespace
 {
-	constexpr int32 BlastCards = 90, FireCards = 40, SparkCount = 420, LeafCount = 220, RingCount = 4, ScrapCount = 42, PanelCount = 45;
+	constexpr int32 BlastCards = 90, FireCards = 40, SparkCount = 900, LeafCount = 220, RingCount = 4, ScrapCount = 42, PanelCount = 45;
 	constexpr float Cell = 1600, Heavy = 981;
 	const FVector Wind(190, 120, 70);  // what the smoke drifts with
 	const FTransform Nowhere(FQuat::Identity, FVector(0, 0, -300000), FVector(.001));
@@ -59,7 +59,16 @@ void AYerevanCrash::Setup(const FYerevanFx& What)
 	{
 		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this); M->SetupAttachment(RootComponent); M->SetMobility(EComponentMobility::Movable); M->SetCollisionProfileName(TEXT("PhysicsActor")); M->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); M->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Ignore); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->SetVisibility(false); M->SetCanEverAffectNavigation(false); M->RegisterComponent(); Panels.Add(M); PanelT.Add(0);
 	}
+	RubLamp = NewObject<UPointLightComponent>(this); RubLamp->SetupAttachment(RootComponent); RubLamp->SetMobility(EComponentMobility::Movable); RubLamp->SetCastShadows(false); RubLamp->SetLightColor(FLinearColor(1, .62f, .26f)); RubLamp->SetAttenuationRadius(700); RubLamp->SetSourceRadius(12); RubLamp->SetSpecularScale(.4f); RubLamp->SetIntensity(0); RubLamp->SetVisibility(false); RubLamp->RegisterComponent();
 	Collect();
+}
+
+void AYerevanCrash::Rub(UPrimitiveComponent* Mine, AActor*, UPrimitiveComponent* Its, FVector, const FHitResult& Hit)
+{
+	const UStaticMeshComponent* S = Cast<UStaticMeshComponent>(Its); const FString Name = S && S->GetStaticMesh() ? S->GetStaticMesh()->GetName() : FString(); const bool bBarrier = Name.StartsWith(TEXT("SM_TR_Barrier")); if (Name.StartsWith(TEXT("SM_TR_")) && !bBarrier) return;  // wood and leaves
+	const FVector N = Hit.ImpactNormal.GetSafeNormal(); if (FMath::Abs(N.Z) > (bBarrier ? .95 : .6) || !Mine) return;  // the ground; a barrier has a sloping foot
+	FVector V = Mine->GetPhysicsLinearVelocityAtPoint(Hit.ImpactPoint); if (Its && Its->GetMobility() == EComponentMobility::Movable) V -= Its->GetComponentVelocity(); V -= N * (V | N); if (V.Size() < 350) return;
+	RubAt = Hit.ImpactPoint; RubV = V; RubN = (N | (Mine->GetComponentLocation() - RubAt)) < 0 ? -N : N; RubT = .12f;
 }
 
 /** Finds everything in the city that can be knocked over: single copies of trees, lamps, signs and parked cars. */
@@ -67,7 +76,8 @@ void AYerevanCrash::Collect()
 {
 	for (TActorIterator<AActor> A(GetWorld()); A; ++A) for (UActorComponent* Q : A->GetComponents())
 	{
-		UInstancedStaticMeshComponent* C = Cast<UInstancedStaticMeshComponent>(Q); if (!C || !C->GetStaticMesh() || C->GetOwner() == this) continue; const FString N = C->GetStaticMesh()->GetName(); const FName2* K = nullptr; for (const FName2& W : Known) if (N.StartsWith(W.Start)) { K = &W; break; }
+		UInstancedStaticMeshComponent* C = Cast<UInstancedStaticMeshComponent>(Q); if (!C || !C->GetStaticMesh() || C->GetOwner() == this) continue; const FString N = C->GetStaticMesh()->GetName(); if (N.StartsWith(TEXT("SM_TR_"))) C->SetWorldPositionOffsetDisableDistance(6500);  // leaves move only near the camera
+		const FName2* K = nullptr; for (const FName2& W : Known) if (N.StartsWith(W.Start)) { K = &W; break; }
 		if (!K || K->Kind < 0) continue; const int32 S = Sets.Num(); FSet F; F.C = C; F.Kind = EKind(K->Kind); const FBoxSphereBounds B = C->GetStaticMesh()->GetBounds(); F.High = K->Kind < 2 ? float(B.Origin.Z + B.BoxExtent.Z) : K->High; F.Wide = K->Wide; Sets.Add(F);
 		for (int32 I = 0; I < C->GetInstanceCount(); ++I) { FTransform T; if (!C->GetInstanceTransform(I, T, true)) continue; const FVector P = T.GetLocation(); Grid.FindOrAdd(FIntPoint(FMath::FloorToInt(P.X / Cell), FMath::FloorToInt(P.Y / Cell))).Add(Spots.Num()); Spots.Add({ FVector3f(P), S, I, false }); }
 	}
@@ -279,7 +289,7 @@ void AYerevanCrash::Cards(float Dt)
 	{
 		const FBit& B = Dots[I]; UInstancedStaticMeshComponent* S = B.bLeaf ? LeafSet : SparkSet; int32& N = At[B.bLeaf]; if (N >= (B.bLeaf ? LeafCount : SparkCount)) continue; const FVector To = (Cam - B.At).GetSafeNormal(); const float Left = 1 - B.Age / B.Life; FTransform T;
 		if (B.bLeaf) T = FTransform(FRotator(B.Age * 200 + I * 40, I * 77 + B.Age * 90, B.Age * 260), B.At, FVector(1, B.Size / 100, B.Size / 100) * FMath::Min(1.f, Left * 3));
-		else { const float Long = FMath::Clamp(float(B.V.Size()) * .022f, B.Size, 70.f); T = FTransform(FRotationMatrix::MakeFromZX(B.V.GetSafeNormal(1e-4, FVector::UpVector), To).ToQuat(), B.At, FVector(1, B.Size * (.5f + .5f * Left) / 100, Long / 100)); }
+		else { const float Away = float(FVector::Dist(Cam, B.At)), Long = FMath::Clamp(float(B.V.Size()) * (B.bHot ? .045f : .022f), B.Size, B.bHot ? FMath::Clamp(Away * .1f, B.Size, 70.f) : 70.f), Wide = B.bHot ? FMath::Max(B.Size, Away * .0014f) : B.Size; T = FTransform(FRotationMatrix::MakeFromZX(B.V.GetSafeNormal(1e-4, FVector::UpVector), To).ToQuat(), B.At, FVector(1, Wide * (.5f + .5f * Left) / 100, Long / 100)); }
 		S->UpdateInstanceTransform(N, T, true, false, true); for (int32 J = 0; J < 3; ++J) S->SetCustomDataValue(N, J, B.Colour[J], false); S->SetCustomDataValue(N, 3, Left, false); ++N;
 	}
 	for (int32 K = 0; K < 2; ++K) { UInstancedStaticMeshComponent* S = K ? LeafSet : SparkSet; for (int32 I = At[K]; I < S->GetInstanceCount(); ++I) { FTransform W; if (!S->GetInstanceTransform(I, W) || W.GetLocation().Z < -200000) break; S->UpdateInstanceTransform(I, Nowhere, true, false, true); } S->MarkRenderStateDirty(); }
@@ -313,6 +323,19 @@ void AYerevanCrash::Tick(float Dt)
 			const float Lose = K == Tree ? .06f : K == Pole ? .03f : .008f; Body->SetPhysicsLinearVelocity(Body->GetPhysicsLinearVelocity() * (1 - Lose)); Shake(K == Tree ? FMath::Clamp(Fast / 3600, .25f, .6f) : .22f);  // the car goes straight on
 		}
 	}
+	if (Body && Rubbed != Body) { Rubbed = Body; Body->SetNotifyRigidBodyCollision(true); Body->OnComponentHit.AddUniqueDynamic(this, &AYerevanCrash::Rub); }
+	if ((RubT -= Dt) > 0)
+	{
+		RubAt += V * Dt; const float Hard = FMath::Clamp(float(RubV.Size()) / 2600, .15f, 1.f), Burst = FMath::RandRange(0, 5) ? 1.f : 2.6f; RubOwed += Dt * 900 * Hard * Burst; const FVector Along = RubV.GetSafeNormal();
+		for (; RubOwed >= 1; --RubOwed)  // hot chips: thrown back along the wall and out from it, they bounce on the road
+		{
+			FBit B; B.bHot = true; const float Q = FMath::Square(FMath::FRand()); B.At = RubAt + Along * Rand(-90, 90) + FVector(0, 0, Rand(-10, 34)) + RubN * Rand(2, 12); B.V = RubV * Rand(.05f, .8f) + RubN * Rand(30, 460) * (.4f + Hard) + FVector(0, 0, Rand(-60, 520) * (.45f + Hard)) + FMath::VRand() * 130;
+			B.Life = Rand(.22f, .6f) + 1.f * Q; B.Size = Rand(.6f, 1.5f); B.Floor = float(FMath::Min(Me.Z, RubAt.Z)) + 1; B.Colour = FVector3f(1, Rand(.3f, .52f), Rand(.03f, .1f)) * Rand(.25f, .6f); Dots.Add(B);  // more heat than this burns out to white
+		}
+		if (Dots.Num() > SparkCount) Dots.RemoveAt(0, Dots.Num() - SparkCount); RubGlow = Hard * Rand(.45f, 1);
+	}
+	else { RubOwed = 0; RubGlow = FMath::Max(0.f, RubGlow - Dt * 9); }
+	if (RubGlow > 0 || RubLamp->IsVisible()) { RubLamp->SetVisibility(RubGlow > 0); RubLamp->SetWorldLocation(RubAt + RubN * 30); RubLamp->SetIntensityUnits(ELightUnits::Candelas); RubLamp->SetIntensity(700 * RubGlow); }
 	for (int32 I = Items.Num() - 1; I >= 0; --I)
 	{
 		FItem& M = Items[I]; M.T += Dt;

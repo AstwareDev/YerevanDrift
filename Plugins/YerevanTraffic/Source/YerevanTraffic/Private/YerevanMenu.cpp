@@ -511,11 +511,11 @@ void AYerevanMenu::DrawLoading(float A)
 	Text(Q::Tip(), L, T - Q::LineUp - 44, Strong, Ink(.8f)); Text(TEXT("40.1776\u00B0 N   44.5126\u00B0 E"), W - L, 70, Small, Ink(.7f), 2); Text(TEXT("Republic Square, Yerevan"), L, 70, Small, Ink(.7f)); DrawRect(FLinearColor(1, 1, 1, A), L * K, (T - Q::LineUp) * K, (W - 2 * L) * K, Q::LineH * K); Al = Keep;
 }
 
-/** One line of the large menus, as in the first Yerevan Drift: the chosen one is white, steps aside for a dash and says what it does. */
+/** One line of the large menus, as in the first Yerevan Drift: the chosen one is white and says what it does. */
 bool AYerevanMenu::Heading(const FString& T, const TCHAR* Hint, float X, float& Y)
 {
-	const float W = Width(T.ToUpper(), Large); const FHot H = Touch(X - 20, Y, W + 90, 74, 8); const float E = Ease(TEXT("h") + T, H.bOn, 18), M = Y + 37; if (E > .02f) DrawRect(Accent * FLinearColor(1, 1, 1, E * Al), X * K, (M - 3) * K, 38 * E * K, 6 * K);
-	Text(T.ToUpper(), X + 56 * E, M, Large, Ink(FMath::Lerp(.5f, 1.f, E))); if (*Hint) Text(Hint, X + 56 * E + W + 24, M + 2, Small, Ink(.8f * E)); Y += 74; return H.bHit;
+	const float W = Width(T.ToUpper(), Large); const FHot H = Touch(X - 20, Y, W + 90, 74, 8); const float E = Ease(TEXT("h") + T, H.bOn, 18), M = Y + 37;
+	Text(T.ToUpper(), X, M, Large, Ink(FMath::Lerp(.5f, 1.f, E))); if (*Hint) Text(Hint, X + W + 24, M + 2, Small, Ink(.8f * E)); Y += 74; return H.bHit;
 }
 
 void AYerevanMenu::DrawHUD()
