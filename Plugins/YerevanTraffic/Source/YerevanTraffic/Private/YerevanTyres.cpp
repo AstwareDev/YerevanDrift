@@ -96,7 +96,7 @@ namespace
 		FControlInputs Keys; float Torque = 0, Gear = 0, Red = 700, High = .5f, Told = 0; bool bTold = false, bBackwards = false; int32 Before = 0;
 	};
 
-	struct FPeek : UChaosVehicleMovementComponent { using UChaosVehicleMovementComponent::VehicleSimulationPT; using UChaosVehicleMovementComponent::VehicleState; };  // never made, only opens the protected members
+	struct FPeek : UChaosVehicleMovementComponent { using UChaosVehicleMovementComponent::VehicleSimulationPT; using UChaosVehicleMovementComponent::VehicleState; using UChaosVehicleMovementComponent::SteeringInputRate; };  // never made, only opens the protected members
 }
 
 void FitTyres(APawn* Pawn, bool bEasy)
@@ -109,4 +109,5 @@ void FitTyres(APawn* Pawn, bool bEasy)
 		Sim = MakeUnique<FDriftCar>(static_cast<UChaosWheeledVehicleSimulation&>(*Sim)); UE_LOG(LogTyres, Log, TEXT("drift tyres on %s"), *Pawn->GetName());  // shortcut: safe only while physics runs inside the frame (project setting "Tick Physics Async" off)
 	}
 	FDriftCar& Mine = static_cast<FDriftCar&>(*Sim); Mine.C.bEasy = bEasy; if (Mine.Runs()) (Car->*(&FPeek::VehicleState)).SleepCounter = 0;
+	FVehicleInputRateConfig& Key = Car->*(&FPeek::SteeringInputRate); Key.RiseRate = Key.FallRate = Drift::FCar::KeySpeed(FMath::Abs(Car->GetForwardSpeed()) / 100); Key.InputCurveFunction = EInputFunctionType::LinearFunction;  // the engine's own easing took .4 s to full lock
 }

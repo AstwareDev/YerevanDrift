@@ -28,8 +28,27 @@ struct FYerevanCar
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) FTransform HelmAt;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) float Rim = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) FVector Eyes = FVector::ZeroVector;
+	/** Dashboard, seats, doors from inside (tools/blender/cars/cab_*.py), in the car's own coordinates; its numbers 0 and 1 are km/h and engine turns for the needles. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TSoftObjectPtr<UStaticMesh> Inside;
 	/** Loaded only when the car is chosen: every car costs graphics memory. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TSoftClassPtr<APawn> Pawn;
+};
+
+/** The driver's hands (tools/blender/cars/hands2.py): closed round the rim, just letting go, forearms from the wrist to the elbow, upper arms from the elbow to the shoulder. */
+USTRUCT(BlueprintType)
+struct FYerevanDriver
+{
+	GENERATED_BODY()
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TObjectPtr<UStaticMesh> HandL;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TObjectPtr<UStaticMesh> HandR;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TObjectPtr<UStaticMesh> OpenL;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TObjectPtr<UStaticMesh> OpenR;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TObjectPtr<UStaticMesh> ForeL;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TObjectPtr<UStaticMesh> ForeR;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TObjectPtr<UStaticMesh> UpperL;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TObjectPtr<UStaticMesh> UpperR;
+	/** The wrist seen from the middle of the closed hand; Y for the left one. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) FVector Wrist = FVector(7.4, 5, -2.6);
 };
 
 /** Everything on the screen: main menu, garage, pause menu, settings, places, map. Data comes from tools/unreal/build_menu.py, letters from tools/hud/fonts.py (Content/UI), choices are kept in GameUserSettings.ini.
@@ -51,9 +70,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TObjectPtr<UMaterialInterface> MapMaterial;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TObjectPtr<UMaterialInterface> MarkMaterial;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) FYerevanFx Effects;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TObjectPtr<UStaticMesh> HandL;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TObjectPtr<UStaticMesh> HandR;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TObjectPtr<UStaticMesh> Arm;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) FYerevanDriver Driver;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TObjectPtr<class USoundMix> Mix;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Menu) TObjectPtr<class USoundClass> Sounds;
 
@@ -88,8 +105,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<class UTexture2D> Fill;
 	UPROPERTY(Transient) TArray<TObjectPtr<class UFont>> Letters;
 	UPROPERTY(Transient) TMap<int32, TObjectPtr<class UTexture2D>> Masks;
-	UPROPERTY(Transient) TArray<TObjectPtr<class UStaticMeshComponent>> Seat;  // steering wheel, right hand, left hand, right arm, left arm
-	TWeakObjectPtr<APawn> Seen; FVector Before = FVector::ZeroVector, Sway = FVector::ZeroVector, SwayV = FVector::ZeroVector; float Helm = 0, LookYaw = 0, LookPitch = 0, LookT = 0; bool bInside = false;
+	UPROPERTY(Transient) TArray<TObjectPtr<class UStaticMeshComponent>> Seat;  // steering wheel, hands, forearms, upper arms, interior
+	TWeakObjectPtr<APawn> Seen; FVector Before = FVector::ZeroVector, Sway = FVector::ZeroVector, SwayV = FVector::ZeroVector; float Helm = 0, HelmV = 0, LookYaw = 0, LookPitch = 0, LookT = 0; bool bInside = false;
 	TMap<FString, int32> Values; TMap<FString, float> Eased; TArray<FIntPoint> Sizes; TArray<FKey> Faked; TArray<FBox2f> Rects; FSlateFontInfo Fonts[Count_]; TArray<FVector> Way_; TArray<FIntPoint> Turns; TArray<FPoi> Pois; FVector Target = FVector::ZeroVector, Mark = FVector::ZeroVector; FString TargetName, MarkName; FTransform Spot; FLinearColor Factory = FLinearColor(.5f, .5f, .5f); FVector2D Fake;
 	bool bSpot = false, bInGarage = false, bReady = false, bPaintable = true, bClick = false, bEnter = false, bKeys = false, bScreen = false, bFake = false, bFakeHeld = false, bHeld = false, bFresh = true, bTurning = false, bSure = false, bCover = false, bHold = false, bTarget = false, bMark = false, bPress = false;
 	int32 Page = Driving, Tab = 0, Focus = 0, Count = 0, Back = Pause, Step = 0, Pick = 0, WayAt = 0, PlaceAt = 0, FpsShown = 60; TFunction<void()> Next; FString Drag, Tip;
@@ -100,8 +117,20 @@ private:
 	void EnterGarage(bool bIn);
 	void Teleport(const FYerevanPlace& To);
 	void Apply(const FString& Setting);
-	void Sky(bool bGrey);
-	TMap<FString, float> Lit; FLinearColor SkyTint = FLinearColor::White;
+	void Weather(float Dt);
+	void Sky(float Flash, bool bCatch);
+	void AskWeather();
+	void Sun();
+	void Street(float Dt); void Lamps(); bool bBeams = false; TWeakObjectPtr<APawn> BeamsOf;
+	float Clock = -1, AskedHour = -1, ClockT = 0, Dusk = 0, Night = 0, Daylight = 1, Beam = 1, LampT = 0; bool bMoon = false, bLampsOn = false; FRotator Rays; FVector EyeLook = FVector::ForwardVector; TArray<FVector3f> LampHeads; TArray<TPair<TWeakObjectPtr<class UInstancedStaticMeshComponent>, int32>> LampOf; int32 LampAt[20] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+	UPROPERTY(Transient) TArray<TObjectPtr<class USpotLightComponent>> LampLights;
+	FString WeatherNow() const;
+	static TArray<FString> Weathers();
+	TMap<FString, float> Lit; FLinearColor SkyTint = FLinearColor::White; TArray<TWeakObjectPtr<AActor>> SkyThings; FString LiveSay; FVector EyeAt = FVector::ZeroVector, EyeMove = FVector::ZeroVector, Fall = FVector::ZeroVector;
+	int32 AutoNow = -1, LiveNow = -1, Chosen = -1; bool bAir = false, bSayTime = false, SkyLate = false, bRoof = false; float AirNow[6] = {}, AutoT = 200, LiveT = 0, LiveMuch = 1, LiveWhite = 0, FlashT = 5, WasFlash = 0, ThunderT = 0, SkyT = 0, Caught = 0, RoofT = 0, Open_ = 1, SayT = 0;
+	UPROPERTY(Transient) TObjectPtr<class UInstancedStaticMeshComponent> Falling;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Drop;
+	UPROPERTY(Transient) TObjectPtr<class UAudioComponent> Pour;
 	void Volume() const;
 	void Command(const FString& Text) const;
 	void Save() const;
@@ -110,6 +139,12 @@ private:
 	void Go(TFunction<void()> Then, bool bInCover = false);
 	void Sit();
 	void Cab(float Dt);
+	void Chase(float Dt);
+	TWeakObjectPtr<const APawn> ChaseOf; TWeakObjectPtr<class USpringArmComponent> ChaseArm; TWeakObjectPtr<class UCameraComponent> ChaseCam; FVector ChaseV = FVector::ZeroVector, ChaseA = FVector::ZeroVector; float ChaseFov = 80;
+	/** A hand on the steering wheel: degrees from its place at 9 or 3 o'clock, how far it is on its way to a new place (-1: it holds), off the rim, open. */
+	struct FGrip { float At = 0, Move = -1, From = 0, To = 0, Off = 0, Open = 0, Still = 0; };
+	FGrip Grips[2];
+	void Hold(FGrip& G, const FGrip& Other, float Dt);
 	void Rescue();
 	void Navigate(const FVector& To, const FString& Name);
 	void Follow(float Dt);

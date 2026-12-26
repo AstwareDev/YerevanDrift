@@ -55,7 +55,7 @@ namespace Drift
 		void Hands(float Key, float Dt)
 		{
 			const float Fast = std::hypot(U, V), Front = W[0].X, Rear = W[2].X;
-			const float Useful = std::min(CityLock + (Lock - CityLock) * Loose, std::atan(Base * W[0].Grip * 9.81f / std::max(Fast * Fast, 1.f)) * (.85f + .15f * Loose) + PeakSide * (.8f + .35f * Loose));
+			const float Useful = std::min(CityLock + (Lock - CityLock) * Loose, std::atan(Base * W[0].Grip * 9.81f / std::max(Fast * Fast, 1.f)) * (.85f + .15f * Loose) + PeakSide * (.6f + .55f * Loose));
 			const float Free = 1 - std::abs(Key); float Want = Key * Useful - Clamp(Turn * StraightOn, -.3f, .3f) * Clamp(U / 2, -1, 1) * Free;  // no key: hold it straight on, backwards too
 		 const float Drift = U > 1 ? std::atan2(V, U) : 0, Rate = Clamp((Drift - Nose) / std::max(Dt, .001f), -4, 4); Swing += ((Drift > 0 ? Rate : -Rate) - Swing) * std::min(1.f, Dt * 15); Nose = Drift; Sideways = std::max(std::abs(Drift), Sideways * (1 - std::min(1.f, Dt * .8f)));
 			Loose = !bEasy || (W[2].Hand > 0 && Fast > 4) ? 1 : std::abs(Drift) > .12f && Fast > 3 ? Loose : std::max(0.f, Loose - Dt * 1.2f);  // over .8 s straight on: the slide is over
@@ -66,10 +66,12 @@ namespace Drift
 				const float Lean = Clamp((Drift + Key * HoldAngle) * .6f + Rate * HandCalm, -PeakSide * 1.3f, PeakSide * 1.3f);
 				Want += (Clamp(std::atan2(V + Turn * Front, U) + Lean, -Lock, Lock) - Want) * Sliding;
 			}
-			const float Quick = HandSpeed * (.35f + .65f * Loose) * Dt; Steer += Clamp(Want - Steer, -Quick, Quick);
+			const float Quick = HandSpeed * (.5f + .5f * Loose) * Dt; Steer += Clamp(Want - Steer, -Quick, Quick);
 			for (FWheel& Q : W) Q.Angle = Q.bSteer ? Steer : 0;
 		}
-		static constexpr float CityLock = .62f, StraightOn = .35f, HoldAngle = .78f, HandSpeed = 5.f, HandCalm = .2f, Ease = .8f;  // 45 degrees asked for, about 41 come out; how fast the hands (or the caster) turn the wheels, rad/s
+		static constexpr float CityLock = .55f, StraightOn = .35f, HoldAngle = .78f, HandSpeed = 5.f, HandCalm = .2f, Ease = .8f;  // 45 degrees asked for, about 41 come out; how fast the hands (or the caster) turn the wheels, rad/s
+		/** How fast a pressed key counts, 1/s, from one side straight to the other: at once in town, calmer on the motorway, where a jerk would throw the car. */
+		static float KeySpeed(float Speed) { return 9 - 6 * Ramp(Speed, 12, 33); }
 
 		/** The driver's foot: eases off when the tail comes round further than the steering can catch. Call after Hands. */
 		float Foot() const { return U > 2 ? 1 - Ease * Ramp(std::abs(Nose) + Swing * .15f - HoldAngle, .06f, .32f) : 1; }

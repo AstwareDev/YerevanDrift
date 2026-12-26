@@ -42,6 +42,7 @@
 #include "Sound/SoundMix.h"
 #include "TextureResource.h"
 #include "UnrealClient.h"
+#include "YerevanCrash.h"
 #include "YerevanLoading.h"
 #include "YerevanMarks.h"
 #include "YerevanTraffic.h"
@@ -53,7 +54,7 @@ namespace
 {
 	const TCHAR* IniSection = TEXT("YerevanDrift");
 	struct FChoice { const TCHAR* Name; int32 Default; };
-	const FChoice Choices[] = { { TEXT("Car"), 0 }, { TEXT("ShowFps"), 0 }, { TEXT("ShowMap"), 1 }, { TEXT("MapArea"), 1 }, { TEXT("Blur"), 1 }, { TEXT("Volume"), 10 }, { TEXT("Engine"), 0 }, { TEXT("Bright"), 5 }, { TEXT("Reflect"), 2 }, { TEXT("Weather"), 1 }, { TEXT("Traffic"), 2 }, { TEXT("Camera"), 1 }, { TEXT("Handling"), 1 }, { TEXT("Marks"), 1 }, { TEXT("BusRoute"), 0 }, { TEXT("Known"), 0 } };
+	const FChoice Choices[] = { { TEXT("Car"), 0 }, { TEXT("ShowFps"), 0 }, { TEXT("ShowMap"), 1 }, { TEXT("MapArea"), 1 }, { TEXT("Blur"), 1 }, { TEXT("Volume"), 10 }, { TEXT("Engine"), 0 }, { TEXT("Bright"), 5 }, { TEXT("Reflect"), 2 }, { TEXT("Weather"), 2 }, { TEXT("Day"), 0 }, { TEXT("Hour"), 31 }, { TEXT("Traffic"), 2 }, { TEXT("Camera"), 1 }, { TEXT("Handling"), 1 }, { TEXT("Marks"), 1 }, { TEXT("BusRoute"), 0 }, { TEXT("Known"), 0 } };
 	bool Kept(const TCHAR* N) { return !FCString::Strcmp(N, TEXT("Car")) || !FCString::Strcmp(N, TEXT("Known")) || !FCString::Strcmp(N, TEXT("BusRoute")); }  // not touched by "Reset to defaults"
 	struct FPaint { const TCHAR* Name; FLinearColor C; float Flake; };
 	const FPaint PaintList[] = {
@@ -101,7 +102,6 @@ void AYerevanMenu::Apply(const FString& S)
 	if (S == TEXT("Blur")) Command(V ? TEXT("r.MotionBlurQuality 3") : TEXT("r.MotionBlurQuality 0"));
 	else if (S == TEXT("Bright")) { if (IConsoleVariable* E = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ExposureOffset"))) E->Set((V - 5) * .22f, ECVF_SetByConsole); }  // as a command it is a cheat, which the shared game ignores
 	else if (S == TEXT("Volume")) Volume();
-	else if (S == TEXT("Weather")) Sky(V == 1);
 	else if (S == TEXT("Marks")) Command(FString::Printf(TEXT("yvn.Marks %d"), V));
 	else if (S == TEXT("Traffic")) Command(FString::Printf(TEXT("yvn.Traffic %d"), V * 20));
 	else if (S == TEXT("Reflect") && !GIsEditor)  // the editor would draw all 3800 street mirrors at once
@@ -115,25 +115,9 @@ void AYerevanMenu::Apply(const FString& S)
 	else if (S == TEXT("BusRoute")) { if (const APawn* P = Cars.IsValidIndex(Get(TEXT("Car"))) && Cars[Get(TEXT("Car"))].Routes.Num() ? GetOwningPawn() : nullptr) if (USkeletalMeshComponent* M = P->FindComponentByClass<USkeletalMeshComponent>()) M->SetCustomPrimitiveDataFloat(11, V); }
 }
 
-/** Sunny as the level was built, or overcast: grey clouds, soft light, wet roads, lit windows (material number "Wet"). */
-void AYerevanMenu::Sky(bool bGrey)
-{
-	if (GIsEditor && !GetWorld()->IsGameWorld()) return;
-	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
-	{
-		AActor* A = *It; auto Was = [&](const TCHAR* N, float V) { const float* O = Lit.Find(A->GetName() + N); return O ? *O : Lit.Add(A->GetName() + N, V); };
-		if (A->ActorHasTag(TEXT("Overcast"))) { if (UStaticMeshComponent* C = A->FindComponentByClass<UStaticMeshComponent>()) C->SetVisibility(bGrey); }
-		else if (A->IsA<ADirectionalLight>()) { UDirectionalLightComponent* C = A->FindComponentByClass<UDirectionalLightComponent>(); const float I = Was(TEXT("I"), C->Intensity), T = Was(TEXT("T"), C->Temperature); C->SetIntensity(bGrey ? I * .02f : I); C->SetTemperature(bGrey ? 7200 : T); C->SetAtmosphereSunLight(true); }
-		else if (A->IsA<AExponentialHeightFog>()) { UExponentialHeightFogComponent* C = A->FindComponentByClass<UExponentialHeightFogComponent>(); const float D = Was(TEXT("D"), C->FogDensity); C->SetFogDensity(bGrey ? D * 2.2f : D); }
-		else if (APostProcessVolume* P = Cast<APostProcessVolume>(A)) { const float S = Was(TEXT("S"), float(P->Settings.ColorSaturation.X)); P->Settings.ColorSaturation = FVector4(1, 1, 1, 1) * (bGrey ? S * .84f : S); }
-	}
-	for (TActorIterator<ASkyLight> It(GetWorld()); It; ++It) { USkyLightComponent* C = It->GetLightComponent(); if (!Lit.Contains(TEXT("Sky"))) { Lit.Add(TEXT("Sky"), C->Intensity); SkyTint = C->GetLightColor(); } C->SetIntensity(bGrey ? 1.25f : Lit[TEXT("Sky")]); C->SetLightColor(bGrey ? FLinearColor(1, .97f, .93f) : SkyTint); C->RecaptureSky(); }
-	if (const AYerevanTraffic* T = Roads()) if (T->Shared) UKismetMaterialLibrary::SetScalarParameterValue(this, T->Shared, TEXT("Wet"), bGrey ? 1 : 0);
-}
-
 void AYerevanMenu::BeginPlay()
 {
-	Super::BeginPlay();
+	Super::BeginPlay(); SetActorHiddenInGame(false);  // a HUD is hidden from birth, and with it the rain
 	for (const FChoice& D : Choices) { int32 V = D.Default; GConfig->GetInt(IniSection, D.Name, V, GGameUserSettingsIni); Values.Add(D.Name, V); }
 	for (int32 I = 0; I < Cars.Num(); ++I) { int32 V = 0; const FString N = FString::Printf(TEXT("Paint%d"), I); GConfig->GetInt(IniSection, *N, V, GGameUserSettingsIni); Values.Add(N, V); }
 	for (int32 I = 0; I < Cars.Num(); ++I) for (const FChoice& D : Mixed) { int32 V = D.Default; const FString N = FString::Printf(TEXT("%s%d"), D.Name, I); GConfig->GetInt(IniSection, *N, V, GGameUserSettingsIni); Values.Add(N, V); }
@@ -153,6 +137,7 @@ void AYerevanMenu::BeginPlay()
 	}
 	UKismetSystemLibrary::GetSupportedFullscreenResolutions(Sizes);
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It) if (It->ActorHasTag(TEXT("GarageSpot"))) { Spot = It->GetActorTransform(); bSpot = true; }
+	if (bSpot && CVarMenu.GetValueOnGameThread() && !FParse::Param(FCommandLine::Get(), TEXT("nomenu"))) Picture = FImageUtils::ImportFileAsTexture2D(FYerevanLoading::Picture());
 }
 
 void AYerevanMenu::EndPlay(const EEndPlayReason::Type Why)
@@ -237,55 +222,22 @@ void AYerevanMenu::Open(int32 To)
 void AYerevanMenu::Teleport(const FYerevanPlace& To)
 {
 	for (TActorIterator<AYerevanTraffic> It(GetWorld()); It; ++It) It->Clear(To.Pos, 2500);
+	if (AYerevanCrash* C = AYerevanCrash::Get(this)) C->Clear(To.Pos, 900);
 	const bool bOut = bInGarage; PutCar(To.Pos + FVector(0, 0, 60), To.Yaw); if (bOut) EnterGarage(false); else Settle = .3f; Open(Driving);
 }
 void AYerevanMenu::StartDriving() { if (Pick != Get(TEXT("Car"))) Set(TEXT("Car"), Pick); Teleport(StartAt); }
 void AYerevanMenu::Drive() { Go([this] { StartDriving(); }, true); }
 AYerevanTraffic* AYerevanMenu::Roads() const { for (TActorIterator<AYerevanTraffic> It(GetWorld()); It; ++It) return *It; return nullptr; }
 
-/** The steering wheel, and the driver's arms for the view from his seat. */
-void AYerevanMenu::Sit()
-{
-	Seat.Reset(); bInside = false; Helm = 0; APawn* P = GetOwningPawn(); const int32 I = Get(TEXT("Car")); USkeletalMeshComponent* Body = P ? P->FindComponentByClass<USkeletalMeshComponent>() : nullptr; if (!Body || !Cars.IsValidIndex(I) || !Cars[I].Rim) return;
-	for (UStaticMesh* M : { Cars[I].Helm.LoadSynchronous(), HandR.Get(), HandL.Get(), Arm.Get(), Arm.Get() })
-	{
-		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(P); C->SetupAttachment(Body); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(M); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCanEverAffectNavigation(false); C->SetVisibility(Seat.IsEmpty()); C->SetCastShadow(false); C->bReceivesDecals = false; C->RegisterComponent(); C->SetRelativeTransform(Cars[I].HelmAt); Seat.Add(C);
-	}
-}
-
-/** The view from the driver's seat (Tab): the head gives way to every push and looks into the bend, the hands turn the wheel, the arms follow. */
-void AYerevanMenu::Cab(float Dt)
-{
-	APawn* P = GetOwningPawn(); APlayerController* PC = GetOwningPlayerController(); const int32 I = Get(TEXT("Car")); if (!P || Seat.Num() < 5 || !Cars.IsValidIndex(I) || !IsValid(Seat[0])) return; const FYerevanCar& Q = Cars[I];
-	UCameraComponent* Cam = nullptr; TArray<UCameraComponent*> All; P->GetComponents(All); for (UCameraComponent* C : All) if (C->GetName().Contains(TEXT("Front"))) Cam = C; USpringArmComponent* Stick = Cam ? Cast<USpringArmComponent>(Cam->GetAttachParent()) : nullptr; const bool bNow = Cam && Cam->IsActive() && !bInGarage;
-	const UChaosWheeledVehicleMovementComponent* M = P->FindComponentByClass<UChaosWheeledVehicleMovementComponent>(); const float Turned = M && M->Wheels.Num() && M->Wheels[0] ? M->Wheels[0]->GetSteerAngle() : 0; Helm = FMath::Lerp(Helm, FMath::Clamp(Turned * 3.1f, -112.f, 112.f), 1 - FMath::Exp(-Dt * 14));
-	const FTransform& Base = Q.HelmAt; const FQuat Turn_ = FRotator(0, 0, -Helm).Quaternion(); Seat[0]->SetRelativeTransform(FTransform(Turn_) * Base);
-	if (bNow != bInside)
-	{
-		bInside = bNow; for (int32 Nr = 1; Nr < 5; ++Nr) Seat[Nr]->SetVisibility(bNow); Sway = SwayV = FVector::ZeroVector; LookYaw = LookPitch = 0; if (IConsoleVariable* N = IConsoleManager::Get().FindConsoleVariable(TEXT("r.SetNearClipPlane"))) N->Set(bNow ? 4.f : 10.f, ECVF_SetByConsole);
-		if (Stick) { Stick->TargetArmLength = 0; Stick->bEnableCameraLag = Stick->bEnableCameraRotationLag = Stick->bDoCollisionTest = false; Stick->SocketOffset = Stick->TargetOffset = FVector::ZeroVector; } if (Cam) { Cam->SetFieldOfView(80); Cam->SetRelativeTransform(FTransform::Identity); }
-	}
-	if (!bNow) return;
-	for (int32 Nr = 0; Nr < 2; ++Nr)
-	{
-		const float S = Nr ? 1.f : -1.f; const FQuat Hand = FRotator(0, 0, -Helm * .84f).Quaternion(); const FVector At = Turn_.RotateVector(FVector(0, S * Q.Rim, 0)), Wrist = At + Hand.RotateVector(FVector(7.4, S * 5, -2.6)), Elbow(37, S * 27, -25), To = Elbow - Wrist;
-		Seat[1 + Nr]->SetRelativeTransform(FTransform(Hand, At) * Base); Seat[3 + Nr]->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromXZ(To, FVector::UpVector).ToQuat(), Wrist, FVector(To.Size() / 27.8, 1, 1)) * Base);
-	}
-	const FVector V = P->GetActorTransform().InverseTransformVectorNoScale(P->GetVelocity()); FVector Push = Dt > 0 ? (Before - V) / Dt : FVector::ZeroVector; Before = V; Push = Push.GetClampedToMaxSize(1600);  // the head stays behind
-	for (float Left = Dt; Left > 0; Left -= .008f) { const float H = FMath::Min(Left, .008f); SwayV += (Push * .35 - Sway * 190 - SwayV * 20) * H; Sway += SwayV * H; }
-	float MX_ = 0, MY_ = 0; if (Page == Driving) { PC->GetInputMouseDelta(MX_, MY_); MX_ += PC->GetInputAnalogKeyState(EKeys::Gamepad_RightX) * 60 * Dt; } if (FMath::Abs(MX_) + FMath::Abs(MY_) > .02f) LookT = 1.5f; else LookT -= Dt;
-	LookYaw = FMath::Clamp(LookYaw + MX_ * 1.6f, -130.f, 130.f); LookPitch = FMath::Clamp(LookPitch + MY_ * 1.2f, -40.f, 35.f); if (LookT < 0) { const float Nr = FMath::Exp(-Dt * 4); LookYaw *= Nr; LookPitch *= Nr; }
-	if (Stick) Stick->SetRelativeLocationAndRotation(Q.Eyes + FVector(FMath::Clamp(Sway.X, -7., 5.), FMath::Clamp(Sway.Y, -6., 6.), FMath::Clamp(Sway.Z, -3., 3.)), FRotator(-7 + LookPitch - FMath::Clamp(float(Sway.X) * .3f, -2.f, 2.f), LookYaw + FMath::Clamp(Turned * .32f, -12.f, 12.f) * FMath::Clamp(float(V.X) / 400, 0.f, 1.f), FMath::Clamp(float(Sway.Y) * .5f, -3.f, 3.f)));
-}
-
 /** Back on the nearest road, on its wheels. */
 void AYerevanMenu::Rescue() { const APawn* P = GetOwningPawn(); FYerevanPlace To = StartAt; if (const AYerevanTraffic* T = Roads()) if (P) T->Nearest(P->GetActorLocation(), P->GetActorRotation().Yaw, To.Pos, To.Yaw); Teleport(To); }
 
 /** To any place of the map: onto the nearest road, or where there is none near onto the ground. */
+/** Always to the nearest street: what is under a spot on the map may be a roof. */
 void AYerevanMenu::Jump(const FVector& At)
 {
 	FYerevanPlace To = StartAt; const AYerevanTraffic* T = Roads(); FVector G = At; FHitResult H; if (GetWorld()->LineTraceSingleByObjectType(H, FVector(At.X, At.Y, 60000), FVector(At.X, At.Y, -60000), FCollisionObjectQueryParams(ECC_WorldStatic))) G = H.ImpactPoint;
-	if (!T || !T->Nearest(FVector(At.X, At.Y, G.Z), 0, To.Pos, To.Yaw) || (FVector::Dist2D(To.Pos, At) > 9000 && H.bBlockingHit && H.ImpactNormal.Z > .9)) { To.Pos = G; To.Yaw = 0; } Teleport(To);
+	if (!T || !T->Nearest(FVector(At.X, At.Y, G.Z), 0, To.Pos, To.Yaw)) { To.Pos = G; To.Yaw = 0; } Teleport(To);
 }
 
 void AYerevanMenu::Navigate(const FVector& To, const FString& Name)
@@ -328,16 +280,16 @@ void AYerevanMenu::Tick(float Dt)
 	if (bScreen) { bScreen = false; UGameUserSettings* G = UGameUserSettings::GetGameUserSettings(); G->ApplyResolutionSettings(false); G->ConfirmVideoMode(); G->SaveSettings(); }  // not while drawing: the new window is drawn at once, with the same click, for ever
 	if (!bReady)
 	{
-		bReady = true; const FString F = FYerevanLoading::Picture();
-		if (bSpot && CVarMenu.GetValueOnGameThread() && !FParse::Param(FCommandLine::Get(), TEXT("nomenu")))
+		bReady = true;
+		if (Picture)
 		{
-			Open(Main); Picture = FImageUtils::ImportFileAsTexture2D(F); Settle = 1.4f;  // until the textures are sharp the picture of the loading screen stays
+			Open(Main); Settle = 1.4f;  // until the textures are sharp the picture of the loading screen stays
 		}
 		else { const APawn* P = PC->GetPawn(); PutCar(P->GetActorLocation(), P->GetActorRotation().Yaw); Black = 0; }
 		FYerevanLoading::Finished();
 	}
 	if (Seen != PC->GetPawn()) { Seen = PC->GetPawn(); Dress(PC->GetPawn()); for (const TCHAR* S : { TEXT("Camera"), TEXT("Engine"), TEXT("BusRoute") }) Apply(S); Sit(); }  // a new car, also the one the game brings back after a fall
-	FitTyres(PC->GetPawn(), Get(TEXT("Handling")) > 0); Follow(Real); Cab(Real);
+	FitTyres(PC->GetPawn(), Get(TEXT("Handling")) > 0); Follow(Real); if (!GetWorld()->IsPaused()) { Cab(Real); Chase(Real); } Weather(Real);
 
 	bool bDark = false;
 	if (Next)
@@ -588,12 +540,13 @@ void AYerevanMenu::DrawHUD()
 		if (V && Count && Page != Map) { Focus = Page == Garage ? (Focus + V + Count) % Count : Seek(FVector2f(0, V)); bSure = false; }
 	}
 	Count = 0; Rects.Reset(); Tip.Reset(); const bool bCancel = Hit({ EKeys::Escape, EKeys::Gamepad_FaceButton_Right });
-	if (Page == Driving && !Next) { if (Hit({ EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right })) Open(Pause); else if (Hit({ EKeys::M })) Open(Map); else if (Hit({ EKeys::R }) && !Next) Go([this] { Rescue(); }, true); }
+	if (Page == Driving && !Next) { if (Hit({ EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right })) Open(Pause); else if (Hit({ EKeys::M })) Open(Map); else if (Hit({ EKeys::N })) { Set(TEXT("Weather"), (Get(TEXT("Weather")) + 1) % Weathers().Num()); SayT = 2.6f; bSayTime = false; } else if (Hit({ EKeys::B })) { Set(TEXT("Day"), !Get(TEXT("Day"))); SayT = 2.6f; bSayTime = true; } else if (Hit({ EKeys::R }) && !Next) Go([this] { Rescue(); }, true); }
 	else if (bAct && (bCancel || (Page == Pause && Hit({ EKeys::P, EKeys::Gamepad_Special_Right })) || (Page == Map && Hit({ EKeys::M }))))
 	{
 		const int32 To = Page == Pause || Page == Map ? Driving : Page == Garage ? Main : Page == Settings || Page == Keys ? Back : Page == PlacesPage || Page == Ask ? Pause : -1; if (To >= 0) Go([this, To] { Open(To); });
 	}
 	const int32 Shown = Page; const float W = Wide(), T = Tall();
+	if (!bReady && Picture) { DrawLoading(1); return; }  // no car yet
 	if (Picture && Black > 0) DrawLoading(Black);
 	else if (Black > 0) DrawRect(FLinearColor(0, 0, 0, Black), 0, 0, Canvas->SizeX, Canvas->SizeY);
 	if (Shown == Garage) { Shade(0, T - 660, W, 660, .97f, true); Shade(0, T - 520, W, 520, .92f, true); Shade(0, 300, W, -300, .6f, true); }
@@ -635,6 +588,7 @@ void AYerevanMenu::MenuSay()
 
 void AYerevanMenu::DrawDriving()
 {
+	if (SayT > 0) { SayT -= Real; const float Keep = Al; Al *= FMath::Min(1.f, SayT * 3); const FString N = bSayTime ? FString::Printf(TEXT("%s, %d:%02d"), Get(TEXT("Day")) ? TEXT("Day and night change") : TEXT("The time stands still"), int32(Clock), int32(Clock * 60) % 60) : WeatherNow().IsEmpty() ? Weathers()[FMath::Clamp(Get(TEXT("Weather")), 0, Weathers().Num() - 1)] : WeatherNow(); const float W = Width(N, Strong) + 56; Round((Wide() - W) / 2, Tall() - 130, W, 58, 20, FLinearColor(.006f, .0065f, .008f, .82f)); Text(N, Wide() / 2, Tall() - 101, Strong, Ink(1), 1); Al = Keep; }  // key N
 	const float S = 264, X = 40, Y = 40; const APawn* P = GetOwningPawn(); float Under = Y;
 	if (Get(TEXT("ShowMap")) && Corner && P)
 	{
@@ -737,12 +691,12 @@ Head(TEXT("Garage"), Main);
 
 void AYerevanMenu::DrawSettings()
 {
-	UGameUserSettings* G = UGameUserSettings::GetGameUserSettings(); const TCHAR* Tabs[] = { TEXT("Graphics"), TEXT("Display"), TEXT("Sound"), TEXT("Driving"), TEXT("Map") }; bool bDirty = false;
+	UGameUserSettings* G = UGameUserSettings::GetGameUserSettings(); const TCHAR* Tabs[] = { TEXT("Graphics"), TEXT("Display"), TEXT("Sound"), TEXT("Driving"), TEXT("Map"), TEXT("Weather") }; bool bDirty = false;
 	{
-		float At[6] = { L - 20 }; for (int32 I = 0; I < 5; ++I) At[I + 1] = At[I] + Width(Tabs[I], Strong) + 48; int32 On = Tab, New = Tab; for (int32 I = 0; I < 5; ++I) if (!bKeys && Over(At[I], 176, At[I + 1] - At[I], 48)) On = I;
+		float At[7] = { L - 20 }; for (int32 I = 0; I < 6; ++I) At[I + 1] = At[I] + Width(Tabs[I], Strong) + 48; int32 On = Tab, New = Tab; for (int32 I = 0; I < 6; ++I) if (!bKeys && Over(At[I], 176, At[I + 1] - At[I], 48)) On = I;
 		const FHot Q = Touch(At[On], 176, At[On + 1] - At[On], 48); if (Q.bHit) New = On; if (Q.bOn && Step) { New = Tab + Step; Step = 0; } if (Hit({ EKeys::Q, EKeys::Gamepad_LeftShoulder })) New = Tab - 1; if (Hit({ EKeys::E, EKeys::Gamepad_RightShoulder })) New = Tab + 1;
-		for (int32 I = 0; I < 5; ++I) { const float W = At[I + 1] - At[I], C = Cover(At[I], 176, W, 48); if (I == Tab) Round(At[I], 176, W, 48, 14, FLinearColor(1, 1, 1, .17f * (1 - C))); Text(Tabs[I], At[I] + W / 2, 200, Strong, Ink(I == Tab ? 1.f : .74f, C), 1); }
-		New = FMath::Clamp(New, 0, 4); if (New != Tab) { Tab = New; bSure = false; Eased.Add(TEXT("tab"), 0); if (Focus > 0) Focus = 1; }
+		for (int32 I = 0; I < 6; ++I) { const float W = At[I + 1] - At[I], C = Cover(At[I], 176, W, 48); if (I == Tab) Round(At[I], 176, W, 48, 14, FLinearColor(1, 1, 1, .17f * (1 - C))); Text(Tabs[I], At[I] + W / 2, 200, Strong, Ink(I == Tab ? 1.f : .74f, C), 1); }
+		New = FMath::Clamp(New, 0, 5); if (New != Tab) { Tab = New; bSure = false; Eased.Add(TEXT("tab"), 0); if (Focus > 0) Focus = 1; }
 	}
 	const float Keep = Al; Al *= Ease(TEXT("tab"), 1, 14); float Y = 250;
 	const bool bGiven = G->GetShadowQuality() == 2 && G->GetTextureQuality() == 1 && G->GetFoliageQuality() == 1 && G->GetViewDistanceQuality() == 1 && G->GetVisualEffectQuality() == 1 && G->GetAntiAliasingQuality() == 1 && G->GetPostProcessingQuality() == 1;
@@ -752,7 +706,6 @@ void AYerevanMenu::DrawSettings()
 		Quality(TEXT("Overall quality"), G->GetOverallScalabilityLevel(), [G, this](int32 V) { G->SetOverallScalabilityLevel(V); Set(TEXT("Reflect"), V + 1); }, TEXT("Sets everything below at once. Medium suits a graphics card with 6 GB."));
 		Quality(TEXT("Textures"), G->GetTextureQuality(), [G](int32 V) { G->SetTextureQuality(V); }, TEXT("High and Epic need more than 6 GB of graphics memory."));
 		Quality(TEXT("Shadows"), G->GetShadowQuality(), [G](int32 V) { G->SetShadowQuality(V); });
-		Option(TEXT("Weather"), TEXT("Weather"), { TEXT("Sunny"), TEXT("Overcast, wet roads") }, Y);
 		Option(TEXT("Reflections"), TEXT("Reflect"), { TEXT("Off"), TEXT("Low"), TEXT("Live"), TEXT("Live, high"), TEXT("Live, epic") }, Y, TEXT("Live: the paint mirrors the street around the car."));
 		Quality(TEXT("Trees and grass"), G->GetFoliageQuality(), [G](int32 V) { G->SetFoliageQuality(V); });
 		Quality(TEXT("View distance"), G->GetViewDistanceQuality(), [G](int32 V) { G->SetViewDistanceQuality(V); });
@@ -785,17 +738,23 @@ void AYerevanMenu::DrawSettings()
 		Option(TEXT("Traffic"), TEXT("Traffic"), { TEXT("None"), TEXT("Light"), TEXT("Normal"), TEXT("Heavy") }, Y);
 		if (Toggle(TEXT("Skid marks"), Get(TEXT("Marks")) > 0, Y)) Set(TEXT("Marks"), !Get(TEXT("Marks")));
 	}
-	else
+	else if (Tab == 4)
 	{
 		if (Toggle(TEXT("Map while driving"), Get(TEXT("ShowMap")) > 0, Y)) Set(TEXT("ShowMap"), !Get(TEXT("ShowMap")));
 		Option(TEXT("Map area"), TEXT("MapArea"), { TEXT("Close"), TEXT("Normal"), TEXT("Wide") }, Y);
+	}
+	else
+	{
+		Option(TEXT("Weather"), TEXT("Weather"), Weathers(), Y, TEXT("Automatic changes by itself. \"Yerevan right now\" is the real weather and needs the internet.")); if (!WeatherNow().IsEmpty()) Text(WeatherNow(), L + RowW + 24, Y - RowH / 2, Small, Ink(.74f));
+		if (Toggle(TEXT("Day cycle"), Get(TEXT("Day")) > 0, Y, TEXT("The sun moves; a whole day takes about 18 minutes."))) Set(TEXT("Day"), !Get(TEXT("Day")));
+		{ int32 H = Get(TEXT("Hour")); if (Slide(TEXT("Time of day"), H, 0, 47, FString::Printf(TEXT("%d:%02d"), H / 2, H % 2 * 30), Y, TEXT("With the day cycle on: the time to go on from."))) Set(TEXT("Hour"), H); }
 	}
 	if (bDirty) { G->ApplyNonResolutionSettings(); Apply(TEXT("Blur")); G->SaveSettings(); }  // the quality level resets the blur
 	Y += 26; const FString R = bSure ? TEXT("Press again to reset every setting") : TEXT("Reset to defaults"); const FHot Q = Touch(L - 20, Y, Ease(TEXT("reset"), Width(R, Body)) + 40, RowH); Text(R, L, Y + RowH / 2, Body, Ink(.94f, Q.Cov)); if (!Q.bOn) bSure = false;
 	if (Q.bHit && !bSure) bSure = true;
 	else if (Q.bHit)
 	{
-		bSure = false; for (const FChoice& D : Choices) if (!Kept(D.Name)) Values[D.Name] = D.Default;
+		bSure = false; AskedHour = -1; for (const FChoice& D : Choices) if (!Kept(D.Name)) Values[D.Name] = D.Default;
 		G->SetOverallScalabilityLevel(1); G->SetShadowQuality(2); G->SetResolutionScaleValueEx(100); G->SetFrameRateLimit(0); G->SetVSyncEnabled(false); G->ApplyNonResolutionSettings(); G->SaveSettings(); for (const FChoice& D : Choices) Apply(D.Name); Save();
 	}
 	if (!Tip.IsEmpty()) Text(Tip, L, Tall() - 70, Small, Ink(.74f)); Al = Keep; Head(TEXT("Settings"), Back);
@@ -815,7 +774,7 @@ void AYerevanMenu::DrawPlaces()
 
 void AYerevanMenu::DrawKeys()
 {
-	const TCHAR* Q[][3] = { { TEXT("Accelerate"), TEXT("W"), TEXT("RT") }, { TEXT("Brake and reverse"), TEXT("S"), TEXT("LT") }, { TEXT("Steer"), TEXT("A|D"), TEXT("Left stick") }, { TEXT("Handbrake"), TEXT("Space"), TEXT("LB") }, { TEXT("Horn"), TEXT("H"), TEXT("") }, { TEXT("Change camera"), TEXT("Tab"), TEXT("View") }, { TEXT("Look around"), TEXT("Mouse"), TEXT("Right stick") }, { TEXT("Back on the road"), TEXT("R"), TEXT("D-pad up") }, { TEXT("Map"), TEXT("M"), TEXT("") }, { TEXT("Menu"), TEXT("Esc|P"), TEXT("Menu") } };
+	const TCHAR* Q[][3] = { { TEXT("Accelerate"), TEXT("W"), TEXT("RT") }, { TEXT("Brake and reverse"), TEXT("S"), TEXT("LT") }, { TEXT("Steer"), TEXT("A|D"), TEXT("Left stick") }, { TEXT("Handbrake"), TEXT("Space"), TEXT("LB") }, { TEXT("Horn"), TEXT("H"), TEXT("") }, { TEXT("Change camera"), TEXT("Tab"), TEXT("View") }, { TEXT("Look around"), TEXT("Mouse"), TEXT("Right stick") }, { TEXT("Back on the road"), TEXT("R"), TEXT("D-pad up") }, { TEXT("Map"), TEXT("M"), TEXT("") }, { TEXT("Change the weather"), TEXT("N"), TEXT("") }, { TEXT("Day cycle on or off"), TEXT("B"), TEXT("") }, { TEXT("Menu"), TEXT("Esc|P"), TEXT("Menu") } };
 	const float A = L + 460, B = L + 700; Text(TEXT("Keyboard"), A, 196, Small, Ink(.74f)); Text(TEXT("Gamepad"), B, 196, Small, Ink(.74f)); float Y = 226;
 	for (const auto& R : Q)
 	{

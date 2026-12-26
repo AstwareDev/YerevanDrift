@@ -19,13 +19,13 @@ DEFINE_LOG_CATEGORY_STATIC(LogCrash, Log, All);
 
 namespace
 {
-	constexpr int32 BlastCards = 40, FireCards = 40, SparkCount = 420, LeafCount = 220, RingCount = 4, ScrapCount = 42, PanelCount = 45;
+	constexpr int32 BlastCards = 90, FireCards = 40, SparkCount = 420, LeafCount = 220, RingCount = 4, ScrapCount = 42, PanelCount = 45;
 	constexpr float Cell = 1600, Heavy = 981;
 	const FVector Wind(190, 120, 70);  // what the smoke drifts with
 	const FTransform Nowhere(FQuat::Identity, FVector(0, 0, -300000), FVector(.001));
 	float Rand(float A, float B) { return FMath::FRandRange(A, B); }
 	struct FName2 { const TCHAR* Start; int32 Kind; float High, Wide; };
-	const FName2 Known[] = { { TEXT("SM_TR_Barrier"), -1, 0, 0 }, { TEXT("SM_TR_Clipped"), -1, 0, 0 }, { TEXT("SM_TR_"), 0, 900, 22 }, { TEXT("SM_Lamp"), 1, 800, 12 }, { TEXT("SM_SG_B_"), 1, 420, 14 }, { TEXT("SM_SG_"), 1, 260, 8 }, { TEXT("SM_CR_"), 3, 150, 0 }, { TEXT("SM_CarShadow"), 4, 0, 0 },
+	const FName2 Known[] = { { TEXT("SM_TR_Barrier"), -1, 0, 0 }, { TEXT("SM_TR_Clipped"), -1, 0, 0 }, { TEXT("SM_TR_Grass"), -1, 0, 0 }, { TEXT("SM_TR_Pit"), -1, 0, 0 }, { TEXT("SM_TR_"), 0, 900, 22 }, { TEXT("SM_Lamp"), 1, 800, 12 }, { TEXT("SM_SG_B_"), 1, 420, 14 }, { TEXT("SM_SG_"), 1, 260, 8 }, { TEXT("SM_CR_"), 3, 150, 0 }, { TEXT("SM_CarShadow"), 4, 0, 0 },
 		{ TEXT("SM_BH_P_Lamp"), 1, 700, 12 }, { TEXT("SM_BH_P_Pole"), 1, 800, 14 }, { TEXT("SM_BH_P_Bin"), 2, 90, 30 }, { TEXT("SM_BH_P_Dumpster"), 2, 130, 70 }, { TEXT("SM_BH_P_Boll"), 2, 80, 12 }, { TEXT("SM_BH_P_AFrame"), 2, 100, 30 }, { TEXT("SM_BH_P_Scooter"), 2, 110, 40 }, { TEXT("SM_Bench"), 2, 80, 60 }, { TEXT("SM_Bin"), 2, 90, 28 }, { TEXT("SM_Bollard"), 2, 80, 12 } };
 }
 
@@ -49,7 +49,7 @@ void AYerevanCrash::Setup(const FYerevanFx& What)
 {
 	Fx = What; if (!Fx.Card || !Fx.Blast || !Fx.Fire) { UE_LOG(LogCrash, Error, TEXT("no effects given")); SetActorTickEnabled(false); return; }
 	GasSets = { Pool(Fx.Blast, BlastCards, 5), Fx.Blast2 ? Pool(Fx.Blast2, BlastCards, 5) : nullptr, Pool(Fx.Fire, FireCards, 5), Fx.Wreck ? Pool(Fx.Wreck, 8, 5) : nullptr }; SparkSet = Pool(Fx.Spark, SparkCount, 4); LeafSet = Pool(Fx.Leaf, LeafCount, 4); RingSet = Pool(Fx.Ring, RingCount, 2); for (int32 I = 0; I < 4; ++I) if (GasSets[I]) GasSets[I]->TranslucencySortPriority = I < 2 ? 4 : I == 3 ? 2 : 3; RingSet->TranslucencySortPriority = 1;
-	for (int32 I = 0; I < 5; ++I) { UPointLightComponent* L = NewObject<UPointLightComponent>(this); L->SetupAttachment(RootComponent); L->SetMobility(EComponentMobility::Movable); L->SetCastShadows(false); L->SetLightColor(FLinearColor(1, .46f, .14f)); L->SetIntensity(0); L->SetVisibility(false); L->RegisterComponent(); if (I < 3) { Lamps.Add(L); Glow.Add(0); } else { L->SetAttenuationRadius(2600); L->SetSourceRadius(70); FireLamps.Add(L); } }
+	for (int32 I = 0; I < 5; ++I) { UPointLightComponent* L = NewObject<UPointLightComponent>(this); L->SetupAttachment(RootComponent); L->SetMobility(EComponentMobility::Movable); L->SetCastShadows(false); L->SetLightColor(FLinearColor(1, .40f, .10f)); L->SetSpecularScale(.3f); L->SetIntensity(0); L->SetVisibility(false); L->RegisterComponent(); if (I < 3) { Lamps.Add(L); Glow.Add(0); } else { L->SetAttenuationRadius(2600); L->SetSourceRadius(70); FireLamps.Add(L); } }
 	for (int32 I = 0; I < 3; ++I) { UAudioComponent* A = NewObject<UAudioComponent>(this); A->SetupAttachment(RootComponent); A->bAutoActivate = false; A->bOverrideAttenuation = true; A->AttenuationOverrides.bSpatialize = true; A->AttenuationOverrides.AttenuationShapeExtents = FVector(400); A->AttenuationOverrides.FalloffDistance = 6000; A->AttenuationOverrides.DistanceAlgorithm = EAttenuationDistanceModel::NaturalSound; A->SetSound(Fx.Burning); A->RegisterComponent(); Crackle.Add(A); }
 	for (int32 I = 0; I < ScrapCount && Fx.Parts.Num(); ++I)
 	{
@@ -97,7 +97,7 @@ void AYerevanCrash::Bits(const FVector& At, const FVector& V, int32 N, float Spr
 	const int32 Most = SparkCount + LeafCount; if (Dots.Num() > Most) Dots.RemoveAt(0, Dots.Num() - Most);
 }
 
-void AYerevanCrash::Flames(UStaticMeshComponent* On, float Life, float Size, const FVector& Off) { FCard C; C.Off = Off; C.Set = Size > 400 && Off.IsZero() ? 3 : 2; C.On = On; C.bLoop = true; C.Life = Life; C.Size = Size; C.Age = Rand(0, 2); C.bFlip = FMath::RandBool(); Gas.Add(C); }
+void AYerevanCrash::Flames(UStaticMeshComponent* On, float Life, float Size, const FVector& Off) { FCard C; C.Off = Off; C.At = On->GetComponentTransform().TransformPosition(Off); C.Set = Size > 400 && Off.IsZero() ? 3 : 2; C.On = On; C.bLoop = true; C.Life = Life; C.Size = Size; C.Age = Rand(0, 2); C.bFlip = FMath::RandBool(); Gas.Add(C); }
 
 void AYerevanCrash::Glass(const FVector& At, const FVector& V, int32 N, float Spread, float Floor)
 {
@@ -141,9 +141,9 @@ void AYerevanCrash::Smoulder(float Dt)
 		for (int32 I = 0; I < 3; ++I) { FBit B; B.bEmber = true; B.At = C.At + FVector(Rand(-170, 170), Rand(-120, 120), Rand(-20, 90)) * Big; B.V = FVector(Rand(-60, 60), Rand(-60, 60), Rand(160, 420)); B.Life = Rand(1.2f, 3); B.Size = Rand(1.2f, 2.8f); B.Colour = FVector3f(1, Rand(.25f, .45f), .05f); Dots.Add(B); }
 	}
 	Near.Sort([this](const FCard& A, const FCard& B) { return FVector::DistSquared(A.At, Cam) < FVector::DistSquared(B.At, Cam); });
-	for (int32 I = 0; I < FireLamps.Num(); ++I) { const bool b = I < Near.Num(); FireLamps[I]->SetVisibility(b); if (b) { const float T = GetWorld()->GetTimeSeconds(); FireLamps[I]->SetWorldLocation(Near[I]->At + FVector(30 * FMath::Sin(T * 9), 30 * FMath::Cos(T * 11), 150)); FireLamps[I]->SetIntensity(4.5e5f * FMath::Min(1.f, Near[I]->Life * .3f) * (.75f + .3f * FMath::PerlinNoise1D(T * 7 + I * 31))); } }
+	for (int32 I = 0; I < FireLamps.Num(); ++I) { const bool b = I < Near.Num(); FireLamps[I]->SetVisibility(b); if (b) { const float T = GetWorld()->GetTimeSeconds(); FireLamps[I]->SetWorldLocation(Near[I]->At + FVector(30 * FMath::Sin(T * 9), 30 * FMath::Cos(T * 11), 150)); FireLamps[I]->SetIntensity(1.8e5f * FMath::Min(1.f, Near[I]->Life * .3f) * (.75f + .3f * FMath::PerlinNoise1D(T * 7 + I * 31))); } }
 	// burning pieces in the air draw a trail of smoke behind them
-	for (FCard& C : Gas) if (C.bLoop && !C.bStay && C.Size <= 200 && C.Off.IsZero() && C.On.IsValid() && C.On->GetPhysicsLinearVelocity().SizeSquared() > 90000 && (C.Puff -= Dt) <= 0) { C.Puff = .055f; FCard S; S.At = C.At; S.Move = Wind * .3f; S.Size = C.Size * 1.1f; S.Grow = .9f; S.First = Rand(30, 40); S.Life = Rand(1.8f, 2.8f); S.Fire = 0; S.bFlip = FMath::RandBool(); New.Add(S); }
+	for (FCard& C : Gas) if (C.bLoop && !C.bStay && C.Size <= 200 && C.Off.IsZero() && C.On.IsValid() && C.On->GetPhysicsLinearVelocity().SizeSquared() > 90000 && (C.Puff -= Dt) <= 0) { C.Puff = .08f; FCard S; S.At = C.At; S.Move = Wind * .3f; S.Size = C.Size * 1.1f; S.Grow = .9f; S.First = Rand(30, 40); S.Life = Rand(1.8f, 2.8f); S.Fire = 0; S.bFlip = FMath::RandBool(); New.Add(S); }
 	for (int32 I = Hot.Num() - 1; I >= 0; --I) { UStaticMeshComponent* M = Hot[I].Key.Get(); if (M) M->SetCustomPrimitiveDataFloat(24, Hot[I].Value); if (!M || (Hot[I].Value -= Dt / 40) <= 0) Hot.RemoveAt(I); }  // the shell stops glowing
 	for (int32 I = 0; I < Panels.Num(); ++I) if (PanelT[I] > 0 && (PanelT[I] -= Dt) <= 0) { if (!Unseen(Panels[I]->GetComponentLocation(), 1500)) { PanelT[I] = 2; continue; } Panels[I]->SetSimulatePhysics(false); Panels[I]->SetCollisionEnabled(ECollisionEnabled::NoCollision); Panels[I]->SetVisibility(false); }
 	Gas.Append(New);
@@ -156,7 +156,7 @@ void AYerevanCrash::Explode(FVector At, float Size)
 	FHitResult H; FCollisionQueryParams Q; Q.AddIgnoredActor(this); if (GetWorld()->LineTraceSingleByObjectType(H, At + FVector(0, 0, 150), At - FVector(0, 0, 1500), FCollisionObjectQueryParams(ECC_WorldStatic), Q)) At.Z = H.ImpactPoint.Z; const FVector Up = H.bBlockingHit ? FVector(H.ImpactNormal) : FVector::UpVector; ++Blasts;
 	const APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0); APawn* P = PC ? PC->GetPawn() : nullptr; const float D = float(FVector::Dist(At, Cam));
 	const int32 Kind = FMath::RandHelper(2); auto Card = [&](const FVector& Off, float S, float Wait, float Life, float Fire) { FCard C; C.Set = Fire < 1 ? 1 - Kind : Kind; C.At = At + Off; C.Size = S * Size; C.Wait = Wait; C.Life = Life; C.Fire = Fire; C.bFlip = FMath::RandBool(); C.Move = Wind * .35f + FVector(Rand(-40, 40), Rand(-40, 40), 15); Gas.Add(C); };
-	Card(FVector::ZeroVector, 1550, 0, 7.f, 1); Card(FVector(Rand(-190, 190), Rand(-190, 190), 40), 950, .09f, 6.f, .9f); Card(FVector(Rand(-230, 230), Rand(-230, 230), 160), 700, .22f, 5.4f, 1.1f);  // one large ball of fire, and the tank's second and third breath
+	Card(FVector::ZeroVector, Kind ? 1750 : 2350, 0, 3.9f, 1.1f); Card(FVector(Rand(-190, 190), Rand(-190, 190), 10), Kind ? 1300 : 1200, .08f, 3.6f, .99f); Card(FVector(Rand(-230, 230), Rand(-230, 230), 60), 950, .2f, 3.4f, 1.1f);  // one large ball of fire, and the tank's second and third breath
 	Rings.Add(FVector4(At.X, At.Y, At.Z + 12, 0)); if (Rings.Num() > RingCount) Rings.RemoveAt(0);
 	Bits(At + FVector(0, 0, 120), FVector(0, 0, 500), 170, 1900 * Size, false, At.Z);
 	for (int32 I = 0; I < 13 && Scrap.Num(); ++I)
@@ -166,14 +166,14 @@ void AYerevanCrash::Explode(FVector At, float Size)
 	}
 	if (Fx.Scorch) { UDecalComponent* S = Burns.Num() < 14 ? UGameplayStatics::SpawnDecalAtLocation(this, Fx.Scorch, FVector(120, 420, 420), At, (-Up).Rotation(), 0) : nullptr; if (S) { S->SetFadeScreenSize(.002f); Burns.Add(S); } else if (Burns.Num()) { S = Burns[NextBurn = (NextBurn + 1) % Burns.Num()]; } if (S) { FRotator R = (-Up).Rotation(); R.Roll = Rand(0, 360); S->SetWorldLocationAndRotation(At, R); } }
 	{ UPointLightComponent* L = Lamps[NextLamp]; Glow[NextLamp] = 1; NextLamp = (NextLamp + 1) % Lamps.Num(); L->SetWorldLocation(At + FVector(0, 0, 320)); L->SetAttenuationRadius(5200); L->SetVisibility(true); }
-	for (int32 I = 0; I < 6; ++I) { FCard C; C.Set = 2; C.bLoop = C.bStay = true; const float A = I * 1.05f + Rand(-.4f, .4f), R = Rand(170, 420) * Size; C.At = At + FVector(FMath::Cos(A) * R, FMath::Sin(A) * R, 12); C.Life = Rand(9, 22); C.Size = Rand(80, 150); C.Age = Rand(0, 2); C.bFlip = FMath::RandBool(); C.Wait = .15f; Gas.Add(C); }  // burning petrol on the road
+	for (int32 I = 0; I < 5; ++I) { FCard C; C.Set = 2; C.bLoop = C.bStay = true; const float A = I * 1.05f + Rand(-.4f, .4f), R = Rand(140, 330) * Size; C.At = At + FVector(FMath::Cos(A) * R, FMath::Sin(A) * R, 12); C.Life = Rand(9, 22); C.Size = Rand(90, 170); C.Age = Rand(0, 2); C.bFlip = FMath::RandBool(); C.Wait = .15f; Gas.Add(C); }  // burning petrol on the road
 	Late.Add({ D / 34300.f, At }); Shake(FMath::Clamp(1.15f - D / 9000, 0.f, 1.f));
 	// the pressure: loose things fly, neighbours are hurt, the player's car only rocks
 	if (P) if (UPrimitiveComponent* B = Cast<UPrimitiveComponent>(P->GetRootComponent())) { const FVector To = P->GetActorLocation() - At; const float F = FMath::Clamp(1 - float(To.Size()) / 1100, 0.f, 1.f); if (F > 0) B->SetPhysicsLinearVelocity(B->GetPhysicsLinearVelocity() + (To.GetSafeNormal2D() * 260 + FVector(0, 0, 150)) * F); }
 	for (FItem& M : Items) if (M.Box) { const FVector To = M.Box->GetComponentLocation() - At; const float F = FMath::Clamp(1 - float(To.Size()) / 1000, 0.f, 1.f); if (F > 0 && To.Size() > 60) { M.Box->SetPhysicsLinearVelocity(M.Box->GetPhysicsLinearVelocity() + (To.GetSafeNormal2D() * 700 + FVector(0, 0, 380)) * F); M.Hurt.Health -= F * .8f; } }
 	for (TActorIterator<AYerevanTraffic> T(GetWorld()); T; ++T) T->Pressure(At, 1000);
 	const FIntPoint G(FMath::FloorToInt(At.X / Cell), FMath::FloorToInt(At.Y / Cell)); TArray<int32> Near; for (int32 X = -1; X < 2; ++X) for (int32 Y = -1; Y < 2; ++Y) if (const TArray<int32>* L = Grid.Find(G + FIntPoint(X, Y))) Near.Append(*L);
-	for (const int32 I : Near) if (!Spots[I].bGone && Sets[Spots[I].Set].Kind != Shadow) { const FVector To = FVector(Spots[I].At) - At; const float R = float(To.Size()), Reach = Sets[Spots[I].Set].Kind == Parked ? 640 : Sets[Spots[I].Set].Kind == Tree ? 330 : 520; if (R < Reach && R > 30) Knock(I, To.GetSafeNormal2D() * 900 * (1.2f - R / Reach)); }
+	for (const int32 I : Near) if (!Spots[I].bGone && Sets[Spots[I].Set].Kind != Shadow) { const FVector To = FVector(Spots[I].At) - At; const float R = float(To.Size()), Reach = Sets[Spots[I].Set].Kind == Parked ? 640 : Sets[Spots[I].Set].Kind == Tree ? 330 : 520; if (R < Reach && R > 30) Shoved.Emplace(I, To.GetSafeNormal2D() * 900 * (1.2f - R / Reach)); }  // not at once: this may run while Tick goes through Items
 }
 
 bool AYerevanCrash::Suffer(FHurt& H, UBoxComponent* Box, UStaticMeshComponent* Mesh, float Knock, float Dt)
@@ -239,9 +239,13 @@ void AYerevanCrash::Obstacles(TArray<TTuple<FVector, FVector, float, float>>& Ou
 		else if (!M.Box && M.bDown) { const FVector D = FVector::CrossProduct(M.Axis, FVector::UpVector); Out.Emplace(M.Base + D * M.High * .4f, D, M.High * .4f, 45.f); }
 }
 
+/** Parked cars that were pushed about go back: the player is put here. */
+void AYerevanCrash::Clear(const FVector& At, float Radius) { for (int32 I = Items.Num() - 1; I >= 0; --I) if (Items[I].Kind == Parked && FVector::Dist(Items[I].Base, At) < Radius) { Restore(Items[I]); Items.RemoveAtSwap(I); } }
+
 /** Cards of gas turned to the eye, the far ones first, and all the small bright and green pieces. */
 void AYerevanCrash::Cards(float Dt)
 {
+	const bool bAny = Gas.Num() || Dots.Num() || Rings.ContainsByPredicate([](const FVector4& Q) { return Q.W < 1.2; }); if (!bAny && !bDrawn) return; bDrawn = bAny;  // one more round hides the last ones
 	struct FDraw { float D; const FCard* C; }; TArray<FDraw> L[4];
 	for (int32 I = Gas.Num() - 1; I >= 0; --I)
 	{
@@ -252,15 +256,15 @@ void AYerevanCrash::Cards(float Dt)
 	const FVector Side = FVector::CrossProduct(FVector::UpVector, CamFwd).GetSafeNormal2D(); const bool bLeft = (Wind | Side) < 0;  // which way the smoke goes on the screen
 	for (int32 K = 0; K < 4; ++K) if (UInstancedStaticMeshComponent* S = GasSets[K])
 	{
-		const bool bFire = K > 1; const int32 N = S->GetInstanceCount(); L[K].Sort([](const FDraw& A, const FDraw& B) { return A.D > B.D; }); if (L[K].Num() > N) L[K].RemoveAt(0, L[K].Num() - N);
+		const bool bFire = K > 1; const int32 N = S->GetInstanceCount(); if (L[K].Num() > N) { L[K].Sort([](const FDraw& A, const FDraw& B) { return A.C->Size > B.C->Size; }); L[K].SetNum(N); }  /* too many: the little puffs go, never the ball of fire */ L[K].Sort([](const FDraw& A, const FDraw& B) { return A.D > B.D; });
 		for (int32 I = 0; I < N; ++I)
 		{
 			if (I >= L[K].Num()) { FTransform W; if (S->GetInstanceTransform(I, W) && W.GetLocation().Z > -200000) S->UpdateInstanceTransform(I, Nowhere, true, false, true); continue; }
 			const FCard& C = *L[K][I].C; const FVector To = (Cam - C.At).GetSafeNormal2D(); const float Grow = bFire ? FMath::Min(1.f, .35f + C.Age * .5f) * FMath::Min(1.f, .3f + C.Life * .25f) : 1 + C.Grow * C.Age, Tall = (K == 3 ? WreckSize * C.Size / 430 : C.Size * (K == 2 ? 2.2f : 1)) * Grow;
-			const bool bFlip = K == 3 ? bLeft : C.bFlip; const FVector At = C.At + (bFire ? FVector(0, 0, K == 3 ? -75 : -30) + To * FMath::Min(C.Size * .22f, 90.f) : FVector::ZeroVector) + (K == 3 ? Side * ((bLeft ? -1 : 1) * (.5f - WreckAt) * Tall) : FVector::ZeroVector);
+			const bool bFlip = K == 3 ? !bLeft : C.bFlip; const FVector At = C.At + (bFire ? FVector(0, 0, K == 3 ? -75 : -30) + To * FMath::Min(C.Size * .22f, 90.f) : FVector::ZeroVector) + (K == 3 ? Side * ((bLeft ? -1 : 1) * (.5f - WreckAt) * Tall) : FVector::ZeroVector);
 			S->UpdateInstanceTransform(I, FTransform(FRotationMatrix::MakeFromXZ(To, FVector::UpVector).ToQuat(), At, FVector(1, Tall / 100, Tall / 100)), true, false, true);
-			const float T = C.Age, Frame = bFire ? FMath::Fmod(T * (K == 3 ? 22 : 26), 64.f) : FMath::Min(C.First > 0 ? C.First + T * 5 : T < .3f ? T * 30 : T < 1.9f ? 9 + (T - .3f) * 15 : 33 + (T - 1.9f) * 6, 63.f), Fade = bFire ? FMath::Min(1.f, C.Life * .5f) * FMath::Min(1.f, C.Age * 2) : FMath::SmoothStep(0.f, 1.f, (C.Life - C.Age) / 3.f) * (C.First > 0 ? FMath::Min(.8f, T * 1.1f) : 1.f);
-			const float Data[] = { Frame, bFlip ? 1.f : 0.f, C.Fire, Fade, C.First > 0 ? FMath::Max(0.f, 1 - T * .45f) : bFire ? 1.f : FMath::Max(.1f, 1.2f - T * .4f) }; for (int32 J = 0; J < 5; ++J) S->SetCustomDataValue(I, J, Data[J], false);
+			const float T = C.Age, Frame = bFire ? FMath::Fmod(T * (K == 3 ? 22 : 26), 64.f) : FMath::Min(C.First > 0 ? C.First + T * 5 : T < .2f ? T * 36 : 7.2f + (T - .2f) * 16, 63.f), Fade = bFire ? FMath::Min(1.f, C.Life * .5f) * FMath::Min(1.f, C.Age * 2) : FMath::SmoothStep(0.f, 1.f, (C.Life - C.Age) / (C.First > 0 ? 3.f : 1.3f)) * (C.First > 0 ? FMath::Min(.8f, T * 1.1f) : 1.f);
+			const float Data[] = { Frame, bFlip ? 1.f : 0.f, C.Fire, Fade, C.First > 0 ? FMath::Max(0.f, 1 - T * .45f) : bFire ? (K == 2 && C.Size < 200 ? 2.f : 1.f) : FMath::Max(.1f, 1.2f - T * .4f) }; for (int32 J = 0; J < 5; ++J) S->SetCustomDataValue(I, J, Data[J], false);
 		}
 		S->MarkRenderStateDirty();
 	}
@@ -321,6 +325,11 @@ void AYerevanCrash::Tick(float Dt)
 		}
 		const FVector Home = M.Was[0].GetLocation(); if (M.T > 6 && Unseen(Home, 9000) && Unseen(M.Base, 5000) && FVector::Dist2D(Home, Me) > 9000) { Restore(M); Items.RemoveAtSwap(I); }  // the player is gone: it stands there again
 	}
+	for (const auto& Q : Shoved) if (!Spots[Q.Key].bGone)
+	{
+		const int32 Was = Items.Num(); Knock(Q.Key, Q.Value); if (Items.Num() > Was && Items.Last().Kind == Parked) { FItem& M = Items.Last(); M.Box->SetPhysicsLinearVelocity(Q.Value * .7f + FVector(0, 0, 200)); M.Hurt.Health -= float(Q.Value.Size()) / 1300; }
+	}
+	Shoved.Reset();
 	for (int32 I = 0; I < Scrap.Num(); ++I) if (ScrapT[I] > 0 && (ScrapT[I] -= Dt) <= 0) { Scrap[I]->SetSimulatePhysics(false); Scrap[I]->SetCollisionEnabled(ECollisionEnabled::NoCollision); Scrap[I]->SetVisibility(false); }
 	for (int32 I = Late.Num() - 1; I >= 0; --I) if ((Late[I].Key -= Dt) <= 0) { Play(Any(Fx.Boom), Late[I].Value, 60000, 1, Rand(.93f, 1.05f)); Late.RemoveAt(I); }  // sound is slower than light
 	for (int32 I = 0; I < Lamps.Num(); ++I) if (Glow[I] > 0) { Glow[I] = FMath::Max(0.f, Glow[I] - Dt * (Glow[I] > .5f ? 1.6f : .45f)); Lamps[I]->SetIntensity(Glow[I] * Glow[I] * (.8f + .2f * FMath::FRand()) * 4.f * 1e6f); if (Glow[I] <= 0) Lamps[I]->SetVisibility(false); }

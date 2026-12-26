@@ -42,6 +42,9 @@ struct FYerevanFx
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Fx) TArray<TObjectPtr<USoundBase>> Wood;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Fx) TArray<TObjectPtr<USoundBase>> Metal;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Fx) TObjectPtr<USoundBase> Burning;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Fx) TObjectPtr<UMaterialInterface> Rain;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Fx) TObjectPtr<USoundBase> RainSound;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = Fx) TArray<TObjectPtr<USoundBase>> Thunder;
 };
 
 /** Condition of one car that is not the player's. */
@@ -67,6 +70,7 @@ public:
 	void Setup(const FYerevanFx& What);
 	virtual void Tick(float Dt) override;
 	static AYerevanCrash* Get(const UObject* In);
+	void Clear(const FVector& At, float Radius);
 
 	/** Damage of a knock (difference of speeds, cm/s), then the fire and the blast that may follow; call every frame. True in the moment it blows up. */
 	bool Suffer(FHurt& H, UBoxComponent* Box, UStaticMeshComponent* Mesh, float Knock, float Dt);
@@ -107,7 +111,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> GasSets;  // blast, second blast, small flames, burning car
 	 UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> SparkSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> LeafSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> RingSet;
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps; UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> FireLamps; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Scrap; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Spare; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Panels; UPROPERTY() TArray<TObjectPtr<class UDecalComponent>> Burns; UPROPERTY() TArray<TObjectPtr<class UAudioComponent>> Crackle;
-	TArray<FCard> Gas; TArray<FBit> Dots; TArray<FVector4> Rings; TArray<FSet> Sets; TArray<FSpot> Spots; TMap<FIntPoint, TArray<int32>> Grid; TArray<FItem> Items; TArray<float> Glow, ScrapT, PanelT; TArray<TPair<TWeakObjectPtr<UStaticMeshComponent>, float>> Hot; TArray<TPair<float, FVector>> Late;
-	float BlastSize = 1500, WreckSize = 1400, WreckAt = .33f;  // cm shown by one picture; where the car stands in it
+	TArray<FCard> Gas; TArray<FBit> Dots; TArray<FVector4> Rings; TArray<FSet> Sets; TArray<FSpot> Spots; TMap<FIntPoint, TArray<int32>> Grid; TArray<FItem> Items; TArray<float> Glow, ScrapT, PanelT; TArray<TPair<TWeakObjectPtr<UStaticMeshComponent>, float>> Hot; TArray<TPair<float, FVector>> Late; TArray<TPair<int32, FVector>> Shoved; bool bDrawn = true;
+	float WreckSize = 1400, WreckAt = .33f;  // cm shown by one picture; where the car stands in it
 	FVector Cam = FVector::ZeroVector, CamFwd = FVector::ForwardVector; int32 NextScrap = 0, NextPanel = 0, NextLamp = 0, NextBurn = 0, Blasts = 0, Knocked = 0, Back = 0;
 };

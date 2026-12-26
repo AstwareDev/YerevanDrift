@@ -14,3 +14,11 @@ Plugins/**/Intermediate/
 .idea/
 # raw meshes and pictures the assets were imported from (4.8 GB)
 Import/
+# Epic's vehicle template: may not be published as project files (README, "Open the project")
+Content/VehicleTemplate/
+Content/Vehicles/
+Content/Input/
+Content/__ExternalActors__/
+Content/__ExternalObjects__/
+Content/Developers/
+Content/Collections/

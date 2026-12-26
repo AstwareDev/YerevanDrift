@@ -17,7 +17,7 @@ namespace
 {
 	double Began = 0, Shown = 0; float Usual = 60; int32 Which = 0;  // seconds from the start of this module to the menu; number of this start
 	const TCHAR* Section = TEXT("YerevanDrift");
-	const TCHAR* Tips[] = { TEXT("Pull the hand brake in a bend to start a drift, then hold it with the gas"), TEXT("Press M for the map: click anywhere to drive there or to be there at once"), TEXT("Press Tab for the driver's seat"), TEXT("R puts your car back on the road"), TEXT("Hit a car hard enough and it burns. Keep your distance"), TEXT("Trees and lamps give way to your car. They are back when you are gone") };
+	const TCHAR* Tips[] = { TEXT("Pull the hand brake in a bend to start a drift, then hold it with the gas"), TEXT("Press M for the map: click anywhere to drive there or to be there at once"), TEXT("Press Tab for the driver's seat"), TEXT("R puts your car back on the road"), TEXT("Hit a car hard enough and it burns. Keep your distance"), TEXT("Trees and lamps give way to your car. They are back when you are gone"), TEXT("N changes the weather, B lets the day run"), TEXT("The weather can be the real one in Yerevan right now: Settings, Weather") };
 	FString Ui(const FString& N) { return FPaths::ProjectContentDir() / TEXT("UI") / N; }
 }
 

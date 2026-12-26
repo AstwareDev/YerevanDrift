@@ -43,15 +43,7 @@ Changes made: scaled, merged, simplified for distance, materials rebuilt for Unr
 
 ## Small street things
 
-| Mesh(es) | Sketchfab model | Author | Licence |
-|---|---|---|---|
-| SM_Bin, SM_BinLarge, SM_BinBig, SM_BusStop, SM_Bollard, SM_UtilityBox | "City Props Collection volume 1" (32b8b82bb1e9489c993799c91967a916) | TampaJoey | Sketchfab Free Standard |
-
-The Standard licence allows the models to be used in a game, but they can't be redistributed as standalone assets.
-
-SM_YerevanBench (the city's cast-iron and wood bench) was modelled in-house from reference photos by `.scratch/bench_builder.py`. Its textures are ambientCG Wood066 and Metal029 (CC0, 2K). The Sketchfab "Yerevan_Bench" by Zelda006 isn't downloadable, so it isn't used.
-
-SM_YerevanTrashCan (`.scratch/trashcan_builder.py`) and SM_Pulpulak (`.scratch/pulpulak_builder.py`) were modelled in-house. Their textures are ambientCG Wood035 (4K), Metal049C (2K) and Rock048 (2K), all CC0.
+Bins, bollards, benches, bus shelters, drinking fountains and the rest are our own models. Surfaces: [ambientCG](https://ambientcg.com), CC0.
 
 ## Sounds
 
@@ -92,6 +84,18 @@ Inter (The Inter Project Authors) and Noto Sans Armenian (Google LLC), SIL Open 
 
 Streets, houses, places and the map picture: (c) [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Surfaces: [ambientCG](https://ambientcg.com), CC0.
 
+## Explosions and fire
+
+The explosion of the fuel tank and the blast at the ground are volume simulations by [JangaFX](https://jangafx.com/software/embergen/download/free-vdb-animations) (EmberGen, CC0), rendered to moving pictures. The burning wreck is our own simulation, the wrecks themselves are the cars above, crushed and burnt.
+
+## Driver and car interiors
+
+Hands and arms are built from the CC0 body of [MakeHuman](http://www.makehumancommunity.org). The interiors are our own (tools/blender/cars), surfaces from [ambientCG](https://ambientcg.com), CC0.
+
+## Weather
+
+"Yerevan right now" shows the weather data of [Open-Meteo.com](https://open-meteo.com), CC BY 4.0. The game asks for it only while that weather is chosen, and sends nothing but the position of the city.
+
 ## Engine
 
-Yerevan Drift uses Unreal(R) Engine. Unreal(R) is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere. The folders `Content/Vehicles`, `Content/VehicleTemplate` and `Content/Input` come from its vehicle template.
+Yerevan Drift uses Unreal(R) Engine. Unreal(R) is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere. The folders `Content/Vehicles`, `Content/VehicleTemplate` and `Content/Input` come from its vehicle template and are not in the public repository.

@@ -6,8 +6,9 @@ Drive and drift through a detailed Yerevan. Unreal Engine 5.9, Windows.
 
 1. Install Unreal Engine 5.9, [Git LFS](https://git-lfs.com) and Visual Studio 2022 with "Game development with C++".
 2. `git lfs install`, then clone this repository (about 5 GB).
-3. Open `YerevanDrift.uproject` and answer Yes when it asks to build the plugin.
-4. The city is the level `Content/Yerevan/Lvl_Yerevan`.
+3. Epic's own files are not in here, they may not be published: make an empty project from Unreal's Vehicle template and copy its folders `Content/VehicleTemplate`, `Content/Vehicles` and `Content/Input` into this project's `Content`.
+4. Open `YerevanDrift.uproject` and answer Yes when it asks to build the plugin.
+5. The city is the level `Content/Yerevan/Lvl_Yerevan`.
 
 ## What is where
 
@@ -27,6 +28,9 @@ Drive and drift through a detailed Yerevan. Unreal Engine 5.9, Windows.
 | Space | hand brake |
 | Tab | camera, also the driver's view |
 | M | map: search, route, teleport |
+| R | back to the road |
+| N | change the weather |
+| B | let the day run, or stop it |
 | H | horn |
 | Backspace | put the car back on its wheels |
 | Esc | menu |
