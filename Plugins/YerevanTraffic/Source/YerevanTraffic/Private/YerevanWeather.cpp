@@ -160,7 +160,7 @@ void AYerevanMenu::Street(float Dt)
 	const FVector Ahead = EyeAt + EyeLook * 2600; const FVector2f Eye2(float(Ahead.X), float(Ahead.Y)); TArray<TPair<float, int32>> Near; for (int32 I = 0; I < LampHeads.Num(); ++I) { const float D = FVector2f::DistSquared(FVector2f(LampHeads[I].X, LampHeads[I].Y), Eye2); if (D > 9e7f) continue; FTransform T; if (const UInstancedStaticMeshComponent* C = LampOf[I].Key.Get(); C && C->GetInstanceTransform(LampOf[I].Value, T, true) && T.GetLocation().Z > LampHeads[I].Z - 10000) Near.Emplace(D, I); } Near.Sort([](const auto& A, const auto& B) { return A.Key < B.Key; });
 	TSet<int32> Want; for (int32 I = 0; I < FMath::Min(Near.Num(), LampLights.Num()); ++I) Want.Add(Near[I].Value);
 	for (int32 I = 0; I < LampLights.Num(); ++I) if (Want.Contains(LampAt[I])) Want.Remove(LampAt[I]); else LampAt[I] = -1;  // lights that stand right stay
-	for (int32 I = 0; I < LampLights.Num(); ++I) { if (LampAt[I] < 0 && Want.Num()) { LampAt[I] = *Want.CreateConstIterator(); Want.Remove(LampAt[I]); LampLights[I]->SetWorldLocation(FVector(LampHeads[LampAt[I]])); } LampLights[I]->SetVisibility(LampAt[I] >= 0); LampLights[I]->SetIntensity(1900 * Dusk); }
+	for (int32 I = 0; I < LampLights.Num(); ++I) { if (LampAt[I] < 0 && Want.Num()) { LampAt[I] = *Want.CreateConstIterator(); Want.Remove(LampAt[I]); LampLights[I]->SetWorldLocation(FVector(LampHeads[LampAt[I]])); } LampLights[I]->SetVisibility(LampAt[I] >= 0); LampLights[I]->SetIntensity(900 * Dusk); }
 }
 
 /** Lamps, fog and the numbers of the materials for the weather of this moment. bCatch: the light of the sky is measured again (takes a moment, so not every frame). */
@@ -183,7 +183,7 @@ void AYerevanMenu::Sky(float Flash, bool bCatch)
 		else if (ASkyLight* L_ = Cast<ASkyLight>(A))
 		{
 			USkyLightComponent* K_ = L_->GetLightComponent(); if (!Lit.Contains(TEXT("Sky"))) { Lit.Add(TEXT("Sky"), K_->Intensity); SkyTint = K_->GetLightColor(); }
-			K_->SetIntensity(FMath::Lerp(FMath::Lerp(Lit[TEXT("Sky")], 5.f, Night), 1.12f * Dark, G)); K_->SetLightColor(FMath::Lerp(SkyTint, FLinearColor(1, .97f, .93f), G)); if (bCatch) K_->RecaptureSky();
+			K_->SetIntensity(FMath::Lerp(FMath::Lerp(Lit[TEXT("Sky")], 7.f, Night), 1.12f * Dark, G)); K_->SetLightColor(FMath::Lerp(SkyTint, FLinearColor(1, .97f, .93f), G)); if (bCatch) K_->RecaptureSky();
 		}
 	}
 	if (const AYerevanTraffic* T = Roads()) if (T->Shared) { const TPair<const TCHAR*, float> N[] = { { TEXT("Grey"), G }, { TEXT("Wet"), AirNow[Damp] }, { TEXT("Rain"), FMath::Min(1.f, AirNow[Drops]) }, { TEXT("Snow"), AirNow[White] }, { TEXT("Flash"), Flash }, { TEXT("Day"), Daylight }, { TEXT("Night"), Night }, { TEXT("Glow"), FMath::Max(G * .8f, Dusk) * (1 + .5f * Night) } }; for (const auto& Q : N) UKismetMaterialLibrary::SetScalarParameterValue(this, T->Shared, Q.Key, Q.Value); }
