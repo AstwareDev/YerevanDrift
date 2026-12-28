@@ -38,6 +38,10 @@ Changes made: scaled, merged, simplified for distance, materials rebuilt for Unr
 
 The trees and hedges are our own (tools/blender/trees): leaves scanned by [ambientCG](https://ambientcg.com) (LeafSet002, 004, 010, 014, 023), bark by [Poly Haven](https://polyhaven.com) (bark_platanus, japanese_camphor_bark), all CC0.
 
+## Landmarks
+
+All landmarks and bridges are our own models. Building outlines come from OpenStreetMap contributors, measurements from Wikidata; photographs on Wikimedia Commons were only looked at, none is contained in the game.
+
 ## Small street things
 
 Bins, bollards, benches, bus shelters, drinking fountains and the rest are our own models. Surfaces: [ambientCG](https://ambientcg.com), CC0.

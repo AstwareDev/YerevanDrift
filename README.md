@@ -35,6 +35,8 @@ Drive and drift through a detailed Yerevan. Unreal Engine 5.9, Windows.
 | Backspace | put the car back on its wheels |
 | Esc | menu |
 
+Spectator mode (main menu or Esc): fly over the city with W A S D and the mouse, E / Q up and down, Shift faster, mouse wheel for the speed, R back to the car.
+
 ## Licences
 
 Models, sounds and map data come from other people: see [CREDITS.md](CREDITS.md). Some of the car models may not be used commercially.

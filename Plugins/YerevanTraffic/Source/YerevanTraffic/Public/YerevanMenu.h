@@ -126,7 +126,7 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<class USpotLightComponent>> LampLights;
 	FString WeatherNow() const;
 	static TArray<FString> Weathers();
-	TMap<FString, float> Lit; FLinearColor SkyTint = FLinearColor::White; TArray<TWeakObjectPtr<AActor>> SkyThings; FString LiveSay; FVector EyeAt = FVector::ZeroVector, EyeMove = FVector::ZeroVector, Fall = FVector::ZeroVector;
+	TMap<FString, float> Lit; FLinearColor SkyTint = FLinearColor::White, SkyLow = FLinearColor::Black; TArray<TWeakObjectPtr<AActor>> SkyThings; FString LiveSay; FVector EyeAt = FVector::ZeroVector, EyeMove = FVector::ZeroVector, Fall = FVector::ZeroVector;
 	int32 AutoNow = -1, LiveNow = -1, Chosen = -1; bool bAir = false, bSayTime = false, SkyLate = false, bRoof = false; float AirNow[6] = {}, AutoT = 200, LiveT = 0, LiveMuch = 1, LiveWhite = 0, FlashT = 5, WasFlash = 0, ThunderT = 0, SkyT = 0, Caught = 0, RoofT = 0, Open_ = 1, SayT = 0;
 	UPROPERTY(Transient) TObjectPtr<class UInstancedStaticMeshComponent> Falling;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Drop;
@@ -146,6 +146,11 @@ private:
 	FGrip Grips[2];
 	void Hold(FGrip& G, const FGrip& Other, float Dt);
 	void Rescue();
+	/** Spectator mode: the car stays where it is, the camera flies. */
+	void Spectate(bool bOn);
+	void Fly(float Dt);
+	FTransform Here() const;
+	bool bFly = false; FVector FlyV = FVector::ZeroVector; float FlySpeed = 1500, FlyT = 0;
 	void Navigate(const FVector& To, const FString& Name);
 	void Follow(float Dt);
 	void Jump(const FVector& To);
@@ -157,7 +162,7 @@ private:
 	void Pin(float X, float Y, const FLinearColor& C, float S = 1);
 	void Arrow(int32 Turn, float X, float Y, float S);
 	void DrawLoading(float A);
-	bool Heading(const FString& Label, const TCHAR* Hint, float X, float& Y);
+	bool Heading(const FString& Label, float X, float& Y);
 
 	float Wide() const;
 	float Tall() const;

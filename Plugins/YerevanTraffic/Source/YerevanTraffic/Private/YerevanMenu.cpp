@@ -68,7 +68,7 @@ namespace
 	FString Name(const TArray<FString>& L, int32 I) { return L.IsValidIndex(I) ? L[I] : FString(TEXT("Custom")); }
 	const FLinearColor Accent(FColor(255, 106, 43));  // the orange of the logo
 	FLinearColor Ink(float A, float Cov = 0) { return FMath::Lerp(FLinearColor(1, 1, 1, A), FLinearColor(.008f, .009f, .011f, FMath::Max(A, .82f)), Cov); }  // white on the picture, black where the highlight lies
-	const float RowH = 54, RowW = 880, Ctl = 300;  // a line of the settings; its control stands in the last 300
+	const float BigH = 80, RowH = 54, RowW = 880, Ctl = 300;  // a line of the settings; its control stands in the last 300
 	/** The scene's coordinates and those of the map: metres east and north of Republic Square (tools/hud/map_build.py). */
 	FVector2f East(const FVector& P) { const double X = P.X / 100 - .209, Y = -P.Y / 100 + 9.012, C = -.7756212083, S = -.6311986543; return FVector2f(C * X + S * Y - 1437.409, -S * X + C * Y + 1900.505); }
 	FVector Scene(const FVector2f& M) { const double E = M.X + 1437.409, N = M.Y - 1900.505, C = -.7756212083, S = -.6311986543; return FVector((C * E - S * N + .209) * 100, -(S * E + C * N - 9.012) * 100, 0); }
@@ -111,7 +111,7 @@ void AYerevanMenu::Apply(const FString& S)
 	else if (S == TEXT("Camera")) { if (const APawn* P = GetOwningPawn()) for (UActorComponent* C : P->GetComponents()) if (USpringArmComponent* A = Cast<USpringArmComponent>(C))
 		A->TargetArmLength = CastChecked<USpringArmComponent>(A->GetArchetype())->TargetArmLength * (V == 0 ? .82f : V == 1 ? 1.f : 1.28f); }
 	else if (S == TEXT("Engine")) { if (const APawn* P = GetOwningPawn()) for (UActorComponent* C : P->GetComponents()) if (C && C->GetClass()->GetName() == TEXT("BP_CarAudio_C"))  // the switch is a variable of the sound blueprint (tools/unreal/car_audio.py)
-		if (const FNumericProperty* Q = FindFProperty<FNumericProperty>(C->GetClass(), TEXT("EngineOn"))) Q->SetFloatingPointPropertyValue(Q->ContainerPtrToValuePtr<void>(C), V); }
+		if (const FNumericProperty* Q = FindFProperty<FNumericProperty>(C->GetClass(), TEXT("EngineOn"))) Q->SetFloatingPointPropertyValue(Q->ContainerPtrToValuePtr<void>(C), bFly ? 0 : V); }
 	else if (S == TEXT("BusRoute")) { if (const APawn* P = Cars.IsValidIndex(Get(TEXT("Car"))) && Cars[Get(TEXT("Car"))].Routes.Num() ? GetOwningPawn() : nullptr) if (USkeletalMeshComponent* M = P->FindComponentByClass<USkeletalMeshComponent>()) M->SetCustomPrimitiveDataFloat(11, V); }
 }
 
@@ -191,7 +191,7 @@ APawn* AYerevanMenu::PutCar(const FVector& Pos, float Yaw)
 
 void AYerevanMenu::EnterGarage(bool bIn)
 {
-	APlayerController* PC = GetOwningPlayerController(); bInGarage = bIn; UWorld* W = GetWorld();
+	APlayerController* PC = GetOwningPlayerController(); if (bFly) Spectate(false); bInGarage = bIn; UWorld* W = GetWorld();
 	for (TActorIterator<AActor> It(W); It; ++It)
 	{
 		if (It->IsA<ADirectionalLight>() || It->IsA<ASkyLight>() || It->IsA<AExponentialHeightFog>()) { if (USceneComponent* C = It->GetRootComponent()) C->SetVisibility(!bIn, true); }
@@ -213,7 +213,7 @@ void AYerevanMenu::Open(int32 To)
 	if (To >= 30) { Tab = FMath::Min(To - 30, 4); To = Settings; }
 	if (To == Main || To == Garage) { if (!bSpot) To = Pause; else if (!bInGarage) { EnterGarage(true); Pose = To == Main ? PoseMain : PoseGarage; } }
 	if (To == Settings || To == Keys) { if (Page == Main || Page == Pause) Back = Page; }
-	Page = To; Focus = To == Settings ? 1 : To == Map ? -1 : 0; PanE = PanN = 0; bMark = bPress = false; Al = 0; bFresh = true; bSure = false; Next = nullptr; Rects.Reset(); const bool bOpen = Page != Driving; APlayerController* PC = GetOwningPlayerController();
+	Page = To; Focus = To == Settings ? 1 : To == Map ? -1 : 0; PanE = PanN = 0; FlyT = 10; bMark = bPress = false; Al = 0; bFresh = true; bSure = false; Next = nullptr; Rects.Reset(); const bool bOpen = Page != Driving; APlayerController* PC = GetOwningPlayerController();
 	UGameplayStatics::SetGamePaused(this, bOpen && !bInGarage); PC->bShowMouseCursor = bOpen;
 	if (bOpen) { FInputModeGameAndUI M; M.SetHideCursorDuringCapture(false); M.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock); PC->SetInputMode(M); }
 	else { PC->SetInputMode(FInputModeGameOnly()); }
@@ -221,16 +221,49 @@ void AYerevanMenu::Open(int32 To)
 
 void AYerevanMenu::Teleport(const FYerevanPlace& To)
 {
+	if (bFly) { const FRotator R(-14, To.Yaw, 0); Eye->SetActorLocationAndRotation(To.Pos - R.Vector() * 3000 + FVector(0, 0, 400), R); FlyV = FVector::ZeroVector; Settle = .3f; Open(Driving); return; }
 	for (TActorIterator<AYerevanTraffic> It(GetWorld()); It; ++It) It->Clear(To.Pos, 2500);
 	if (AYerevanCrash* C = AYerevanCrash::Get(this)) C->Clear(To.Pos, 900);
 	const bool bOut = bInGarage; PutCar(To.Pos + FVector(0, 0, 60), To.Yaw); if (bOut) EnterGarage(false); else Settle = .3f; Open(Driving);
 }
 void AYerevanMenu::StartDriving() { if (Pick != Get(TEXT("Car"))) Set(TEXT("Car"), Pick); Teleport(StartAt); }
+FTransform AYerevanMenu::Here() const { return bFly && Eye ? Eye->GetActorTransform() : GetOwningPawn() ? GetOwningPawn()->GetActorTransform() : FTransform::Identity; }
+
+void AYerevanMenu::Spectate(bool bOn)
+{
+	APlayerController* PC = GetOwningPlayerController(); APawn* P = PC->GetPawn(); if (!P) return; bFly = bOn;
+	if (UChaosWheeledVehicleMovementComponent* M = P->FindComponentByClass<UChaosWheeledVehicleMovementComponent>()) { M->SetThrottleInput(0); M->SetBrakeInput(0); M->SetSteeringInput(0); M->SetHandbrakeInput(bOn); }
+	if (bOn)
+	{
+		if (!Eye) Eye = GetWorld()->SpawnActor<ACameraActor>(); Eye->GetCameraComponent()->SetConstraintAspectRatio(false); Eye->GetCameraComponent()->SetFieldOfView(80);
+		const FRotator R(-16, P->GetActorRotation().Yaw, 0); Eye->SetActorLocationAndRotation(P->GetActorLocation() - R.Vector() * 900 + FVector(0, 0, 150), R); FlyV = FVector::ZeroVector; FlyT = 10; P->DisableInput(PC); PC->SetViewTarget(Eye);
+	}
+	else { P->EnableInput(PC); PC->SetViewTarget(P); }
+	Apply(TEXT("Engine"));
+}
+
+void AYerevanMenu::Fly(float Dt)
+{
+	APlayerController* PC = GetOwningPlayerController(); if (PC->GetViewTarget() != Eye) { if (APawn* P = PC->GetPawn()) P->DisableInput(PC); PC->SetViewTarget(Eye); }  // the game has brought the car back after a fall
+	if (Page != Driving || Next) return; FlyT -= Dt; auto Stick = [PC](const FKey& Q) { const float V = PC->GetInputAnalogKeyState(Q); return FMath::Abs(V) > .15f ? V : 0.f; }; auto Two = [this](std::initializer_list<FKey> A, std::initializer_list<FKey> B) { return float(Down(A)) - float(Down(B)); };
+	float X = 0, Y = 0; PC->GetInputMouseDelta(X, Y); FRotator R = Eye->GetActorRotation(); R.Yaw += X * 1.6f + Stick(EKeys::Gamepad_RightX) * 110 * Dt; R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch) + Y * 1.2f + Stick(EKeys::Gamepad_RightY) * 80 * Dt, -88., 88.); R.Roll = 0;
+	FlySpeed = FMath::Clamp(FlySpeed * FMath::Pow(1.25f, float(Hit({ EKeys::MouseScrollUp })) - float(Hit({ EKeys::MouseScrollDown }))), 150.f, 12000.f);
+	const FVector Want = R.Vector() * (Two({ EKeys::W, EKeys::Up }, { EKeys::S, EKeys::Down }) + Stick(EKeys::Gamepad_LeftY)) + FRotationMatrix(R).GetUnitAxis(EAxis::Y) * (Two({ EKeys::D, EKeys::Right }, { EKeys::A, EKeys::Left }) + Stick(EKeys::Gamepad_LeftX)) + FVector(0, 0, Two({ EKeys::E, EKeys::SpaceBar }, { EKeys::Q, EKeys::LeftControl }) + Stick(EKeys::Gamepad_RightTriggerAxis) - Stick(EKeys::Gamepad_LeftTriggerAxis));
+	FlyV = FMath::Lerp(FlyV, Want.GetClampedToMaxSize(1) * FlySpeed * (Down({ EKeys::LeftShift, EKeys::Gamepad_LeftShoulder }) ? 4 : 1), 1 - FMath::Exp(-Dt * 7));
+	FVector At = Eye->GetActorLocation(), To = At + FlyV * Dt; To.Z = FMath::Min(To.Z, 150000.);
+	for (int32 I = 0; I < 2; ++I)  // along walls and the ground, not through them; what starts inside something may get out
+	{
+		FHitResult H; if (!GetWorld()->SweepSingleByObjectType(H, At, To, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(35)) || H.bStartPenetrating) break;
+		const FVector Stop = H.Location + H.Normal; To = I ? Stop : Stop + FVector::VectorPlaneProject(To - Stop, H.Normal); At = Stop;
+	}
+	Eye->SetActorLocationAndRotation(To, R);
+}
+
 void AYerevanMenu::Drive() { Go([this] { StartDriving(); }, true); }
 AYerevanTraffic* AYerevanMenu::Roads() const { for (TActorIterator<AYerevanTraffic> It(GetWorld()); It; ++It) return *It; return nullptr; }
 
 /** Back on the nearest road, on its wheels. */
-void AYerevanMenu::Rescue() { const APawn* P = GetOwningPawn(); FYerevanPlace To = StartAt; if (const AYerevanTraffic* T = Roads()) if (P) T->Nearest(P->GetActorLocation(), P->GetActorRotation().Yaw, To.Pos, To.Yaw); Teleport(To); }
+void AYerevanMenu::Rescue() { if (bFly) { Spectate(false); Settle = .3f; Open(Driving); return; } const APawn* P = GetOwningPawn(); FYerevanPlace To = StartAt; if (const AYerevanTraffic* T = Roads()) if (P) T->Nearest(P->GetActorLocation(), P->GetActorRotation().Yaw, To.Pos, To.Yaw); Teleport(To); }
 
 /** To any place of the map: onto the nearest road, or where there is none near onto the ground. */
 /** Always to the nearest street: what is under a spot on the map may be a roof. */
@@ -289,7 +322,7 @@ void AYerevanMenu::Tick(float Dt)
 		FYerevanLoading::Finished();
 	}
 	if (Seen != PC->GetPawn()) { Seen = PC->GetPawn(); Dress(PC->GetPawn()); for (const TCHAR* S : { TEXT("Camera"), TEXT("Engine"), TEXT("BusRoute") }) Apply(S); Sit(); }  // a new car, also the one the game brings back after a fall
-	FitTyres(PC->GetPawn(), Get(TEXT("Handling")) > 0); Follow(Real); if (!GetWorld()->IsPaused()) { Cab(Real); Chase(Real); } Weather(Real);
+	FitTyres(PC->GetPawn(), Get(TEXT("Handling")) > 0); Follow(Real); if (!GetWorld()->IsPaused()) { Cab(Real); Chase(Real); if (bFly) Fly(Real); } Weather(Real);
 
 	bool bDark = false;
 	if (Next)
@@ -447,8 +480,8 @@ void AYerevanMenu::Head(const FString& T, int32 To)
 
 void AYerevanMenu::DrawMap(UMaterialInstanceDynamic* M, float X, float Y, float W, float H, const FYerevanPlace* At)
 {
-	const APawn* P = GetOwningPawn(); if (!M || !P) return; const FVector V = At ? At->Pos : P->GetActorLocation();
-	M->SetScalarParameterValue(TEXT("CarX"), V.X); M->SetScalarParameterValue(TEXT("CarY"), V.Y); M->SetScalarParameterValue(TEXT("Yaw"), At ? At->Yaw : P->GetActorRotation().Yaw);
+	if (!M || !GetOwningPawn()) return; const FTransform Me = Here(); const FVector V = At ? At->Pos : Me.GetLocation();
+	M->SetScalarParameterValue(TEXT("CarX"), V.X); M->SetScalarParameterValue(TEXT("CarY"), V.Y); M->SetScalarParameterValue(TEXT("Yaw"), At ? At->Yaw : Me.Rotator().Yaw);
 	DrawMaterialSimple(M, X * K, Y * K, W * K, H * K);
 }
 
@@ -511,11 +544,11 @@ void AYerevanMenu::DrawLoading(float A)
 	Text(Q::Tip(), L, T - Q::LineUp - 44, Strong, Ink(.8f)); Text(TEXT("40.1776\u00B0 N   44.5126\u00B0 E"), W - L, 70, Small, Ink(.7f), 2); Text(TEXT("Republic Square, Yerevan"), L, 70, Small, Ink(.7f)); DrawRect(FLinearColor(1, 1, 1, A), L * K, (T - Q::LineUp) * K, (W - 2 * L) * K, Q::LineH * K); Al = Keep;
 }
 
-/** One line of the large menus, as in the first Yerevan Drift: the chosen one is white and says what it does. */
-bool AYerevanMenu::Heading(const FString& T, const TCHAR* Hint, float X, float& Y)
+/** One line of the large menus: a line of the settings, only larger. */
+bool AYerevanMenu::Heading(const FString& T, float X, float& Y)
 {
-	const float W = Width(T.ToUpper(), Large); const FHot H = Touch(X - 20, Y, W + 90, 74, 8); const float E = Ease(TEXT("h") + T, H.bOn, 18), M = Y + 37;
-	Text(T.ToUpper(), X, M, Large, Ink(FMath::Lerp(.5f, 1.f, E))); if (*Hint) Text(Hint, X + W + 24, M + 2, Small, Ink(.8f * E)); Y += 74; return H.bHit;
+	const float W = 440, M = Y + BigH / 2; const FHot H = Touch(X - 24, Y, W + 48, BigH, 18); const float Under = Cover(X, Y + BigH, W, 4) + H.Cov;
+	Text(T, X, M, Large, Ink(.96f, H.Cov)); Y += BigH; Round(X, Y, W, 1.01f / K, 1, FLinearColor(1, 1, 1, .11f * FMath::Max(0.f, 1 - Under * 4))); return H.bHit;
 }
 
 void AYerevanMenu::DrawHUD()
@@ -524,7 +557,7 @@ void AYerevanMenu::DrawHUD()
 	const float Was = K; K = FYerevanLoading::Scale(Canvas->SizeX, Canvas->SizeY); L = FYerevanLoading::Margin(Wide());
 	if (K != Was || !Fonts[0].HasValidFont())
 	{
-		const FString D = FPaths::ProjectContentDir() / TEXT("UI/Yerevan-"); struct { const TCHAR* F; float S; } Q[Count_] = { { TEXT("Black"), 58 }, { TEXT("Medium"), 28 }, { TEXT("Regular"), 23 }, { TEXT("Medium"), 23 }, { TEXT("Regular"), 18 }, { TEXT("Black"), 50 } };
+		const FString D = FPaths::ProjectContentDir() / TEXT("UI/Yerevan-"); struct { const TCHAR* F; float S; } Q[Count_] = { { TEXT("Black"), 58 }, { TEXT("Medium"), 28 }, { TEXT("Regular"), 23 }, { TEXT("Medium"), 23 }, { TEXT("Regular"), 18 }, { TEXT("SemiBold"), 40 } };
 		Letters.SetNum(Count_);
 		for (int32 I = 0; I < Count_; ++I) { if (!Letters[I]) { Letters[I] = NewObject<UFont>(this); Letters[I]->FontCacheType = EFontCacheType::Runtime; Letters[I]->GetMutableInternalCompositeFont() = FCompositeFont(NAME_None, D + Q[I].F + TEXT(".ttf"), EFontHinting::Default, EFontLoadingPolicy::LazyLoad); } Fonts[I] = FSlateFontInfo(Letters[I].Get(), FMath::RoundToFloat(Q[I].S * K) * .75f); }  // whole pixels: sharp letters
 	}
@@ -556,7 +589,7 @@ void AYerevanMenu::DrawHUD()
 	if (Pill.bIsValid && Goal.bIsValid && !bFresh)
 	{
 		const float F = 1 - FMath::Exp(-Real * 24); Pill.Min = FMath::Lerp(Pill.Min, Goal.Min, F); Pill.Max = FMath::Lerp(Pill.Max, Goal.Max, F); PillR = FMath::Lerp(PillR, GoalR, F);
-		if (Shown != Driving && Shown != Pause && Shown != Main && Shown != Ask) Round(Pill.Min.X, Pill.Min.Y, Pill.GetSize().X, Pill.GetSize().Y, PillR, FLinearColor(1, 1, 1, .95f));
+		if (Shown != Driving) Round(Pill.Min.X, Pill.Min.Y, Pill.GetSize().X, Pill.GetSize().Y, PillR, FLinearColor(1, 1, 1, .95f));
 	}
 	else if (!Goal.bIsValid) Pill.bIsValid = false;
 	Goal.bIsValid = false;
@@ -593,7 +626,11 @@ void AYerevanMenu::DrawDriving()
 	if (Get(TEXT("ShowMap")) && Corner && P)
 	{
 		static const float Areas[] = { 160, 260, 430 }; const float H = Areas[FMath::Clamp(Get(TEXT("MapArea")), 0, 2)]; Corner->SetScalarParameterValue(TEXT("Half"), H); Corner->SetScalarParameterValue(TEXT("Arrow"), 1.6f);
-		Round(X - 22, Y - 18, S + 44, S + 44, S, FLinearColor(0, 0, 0, .5f), true); Disc(X + S / 2, Y + S / 2, S / 2 + 3, FLinearColor(0, 0, 0, .5f)); DrawMap(Corner, X, Y, S, S); const FVector2f C = East(P->GetActorLocation()); DrawWay({ C.X, C.Y, H, X, Y, S, S, true }, 6); Under = Y + S + 16;
+		Round(X - 22, Y - 18, S + 44, S + 44, S, FLinearColor(0, 0, 0, .5f), true); Disc(X + S / 2, Y + S / 2, S / 2 + 3, FLinearColor(0, 0, 0, .5f)); DrawMap(Corner, X, Y, S, S); const FVector2f C = East(Here().GetLocation()); DrawWay({ C.X, C.Y, H, X, Y, S, S, true }, 6); Under = Y + S + 16;
+	}
+	if (bFly && FlyT > 0)
+	{
+		const FString N = TEXT("W A S D  fly      E / Q  up, down      Shift  faster      Mouse wheel  speed      R  back to the car"); const float Keep = Al, W = Width(N, Small) + 56; Al *= FMath::Min(1.f, FlyT); Round((Wide() - W) / 2, Tall() - 96, W, 48, 20, FLinearColor(.006f, .0065f, .008f, .82f)); Text(N, Wide() / 2, Tall() - 72, Small, Ink(1), 1); Al = Keep;
 	}
 	auto Far = [](float D) { D /= 100; return D < 1000 ? FString::Printf(TEXT("%d m"), FMath::Max(10, FMath::RoundToInt(D / 10) * 10)) : FString::Printf(TEXT("%.1f km"), D / 1000); };
 	if (bTarget)
@@ -608,35 +645,37 @@ void AYerevanMenu::DrawMain()
 {
 	const float T = Tall(), W = 560; if (Logo) Tile(Logo, L * K, 96 * K, W * K, W * FYerevanLoading::LogoRatio * K, FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FLinearColor::White);
 	if (Fill) Tile(Fill, L * K, 96 * K, W * FYerevanLoading::FillX * K, W * FYerevanLoading::LogoRatio * K, FBox2f(FVector2f(0, 0), FVector2f(FYerevanLoading::FillX, 1)), FLinearColor::White);
-	float Y = T - 96 - 5 * 74; const FString Car = Cars.IsValidIndex(Pick) ? Cars[Pick].Name : FString();
-	if (Heading(TEXT("Drive"), *Car, L, Y)) Drive();
-	if (Heading(TEXT("Garage"), TEXT("Cars and paint"), L, Y)) Go([this] { Open(Garage); });
-	if (Heading(TEXT("Settings"), TEXT("Graphics, sound, driving"), L, Y)) Go([this] { Open(Settings); });
-	if (Heading(TEXT("Controls"), TEXT("Keyboard and gamepad"), L, Y)) Go([this] { Open(Keys); });
-	if (Heading(TEXT("Quit"), TEXT(""), L, Y)) Go([this] { Quit(); }, true);
+	float Y = T - 96 - 6 * BigH;
+	if (Heading(TEXT("Drive"), L, Y)) Drive();
+	if (Heading(TEXT("Spectator mode"), L, Y)) Go([this] { StartDriving(); Spectate(true); }, true);
+	if (Heading(TEXT("Garage"), L, Y)) Go([this] { Open(Garage); });
+	if (Heading(TEXT("Settings"), L, Y)) Go([this] { Open(Settings); });
+	if (Heading(TEXT("Controls"), L, Y)) Go([this] { Open(Keys); });
+	if (Heading(TEXT("Quit"), L, Y)) Go([this] { Quit(); }, true);
 }
 
 void AYerevanMenu::DrawPause()
 {
 	Text(TEXT("PAUSED"), L, 112, Title, Ink(1)); float Y = 176;
-	if (Heading(TEXT("Resume"), TEXT("Esc"), L, Y)) Go([this] { Open(Driving); });
-	if (Heading(TEXT("Map"), TEXT("Drive or teleport anywhere"), L, Y)) Go([this] { Open(Map); });
-	if (Heading(TEXT("Places"), TEXT("Sights and streets"), L, Y)) Go([this] { Open(PlacesPage); });
-	if (Heading(TEXT("Back to the road"), TEXT("R"), L, Y)) Go([this] { Rescue(); }, true);
+	if (Heading(TEXT("Resume"), L, Y)) Go([this] { Open(Driving); });
+	if (Heading(TEXT("Map"), L, Y)) Go([this] { Open(Map); });
+	if (Heading(TEXT("Places"), L, Y)) Go([this] { Open(PlacesPage); });
+	if (Heading(bFly ? TEXT("Back to the car") : TEXT("Back to the road"), L, Y)) Go([this] { Rescue(); }, true);
+	if (!bFly && Heading(TEXT("Spectator mode"), L, Y)) Go([this] { Open(Driving); Spectate(true); }, true);
 	Y += 18;
-	if (Heading(TEXT("Garage"), TEXT("Change the car"), L, Y)) Go([this] { Open(Garage); }, true);
-	if (Heading(TEXT("Settings"), TEXT(""), L, Y)) Go([this] { Open(Settings); });
-	if (Heading(TEXT("Controls"), TEXT(""), L, Y)) Go([this] { Open(Keys); });
+	if (Heading(TEXT("Garage"), L, Y)) Go([this] { Open(Garage); }, true);
+	if (Heading(TEXT("Settings"), L, Y)) Go([this] { Open(Settings); });
+	if (Heading(TEXT("Controls"), L, Y)) Go([this] { Open(Keys); });
 	Y += 18;
-	if (Heading(TEXT("Main menu"), TEXT(""), L, Y)) Go([this] { Open(Main); }, true);
-	if (Heading(TEXT("Quit"), TEXT(""), L, Y)) Go([this] { Open(Ask); });
+	if (Heading(TEXT("Main menu"), L, Y)) Go([this] { Open(Main); }, true);
+	if (Heading(TEXT("Quit"), L, Y)) Go([this] { Open(Ask); });
 }
 
 void AYerevanMenu::DrawAsk()
 {
 	Text(TEXT("QUIT THE GAME?"), L, 112, Title, Ink(1)); float Y = 176;
-	if (Heading(TEXT("Keep driving"), TEXT(""), L, Y)) Go([this] { Open(Driving); });
-	if (Heading(TEXT("Quit"), TEXT(""), L, Y)) Go([this] { Quit(); }, true);
+	if (Heading(TEXT("Keep driving"), L, Y)) Go([this] { Open(Driving); });
+	if (Heading(TEXT("Quit"), L, Y)) Go([this] { Quit(); }, true);
 }
 
 void AYerevanMenu::DrawGarage()
@@ -797,7 +836,7 @@ void AYerevanMenu::DrawFullMap(float DX, float DY)
 void AYerevanMenu::DrawMapKeys()
 {
 	const float R = Wide() - 40, B = Tall() - 40; const FLinearColor Plate(.006f, .0065f, .008f, .86f); bool bOn = false; const APawn* P = GetOwningPawn(); if (!P) return;
-	const FVector2f Me = East(P->GetActorLocation()); const FView V{ Me.X + PanE, Me.Y + PanN, Eased.FindRef(TEXT("half")), 0, 0, Wide(), Tall(), false }; DrawPois(V); DrawWay(V, 9);
+	const FVector2f Me = East(Here().GetLocation()); const FView V{ Me.X + PanE, Me.Y + PanN, Eased.FindRef(TEXT("half")), 0, 0, Wide(), Tall(), false }; DrawPois(V); DrawWay(V, 9);
 	auto Knob = [&](float X, float Y, bool bRight) { Round(X - 40, Y - 36, 80, 80, 40, FLinearColor(0, 0, 0, .4f), true); Disc(X, Y, 28, Plate * FLinearColor(1, 1, 1, 1 - Cover(X - 28, Y - 28, 56, 56))); const FHot H = Touch(X - 28, Y - 28, 56, 56, 28); bOn |= H.bOver; return H; };
 	auto Button = [&](const TCHAR* T, const TCHAR* Key, float X, float Y, float W, bool bMain) { const FHot H = Touch(X, Y, W, 54, 14); bOn |= H.bOver; Round(X, Y, W, 54, 14, (bMain ? Accent : FLinearColor(1, 1, 1, .15f)) * FLinearColor(1, 1, 1, 1 - H.Cov)); const float A = Width(T, Strong), K0 = Width(Key, Small); const float X0 = X + (W - A - 12 - K0) / 2; Text(T, X0, Y + 27, Strong, Ink(1, bMain ? 1.f : H.Cov)); Text(Key, X0 + A + 12, Y + 27, Small, Ink(.6f, bMain ? 1.f : H.Cov)); return H.bHit; };
 	{ const float W = Width(TEXT("Map"), Item) + 96; Round(28, 32, W + 24, 80, 40, FLinearColor(0, 0, 0, .4f), true); Round(40, 40, W, 56, 28, Plate * FLinearColor(1, 1, 1, 1 - Cover(40, 40, W, 56))); const FHot H = Touch(40, 40, W, 56, 28); bOn |= H.bOver; Text(TEXT("\u2039"), 70, 66, Item, Ink(.94f, H.Cov), 1); Text(TEXT("Map"), 94, 68, Item, Ink(1, H.Cov)); if (H.bHit && bClick) Go([this] { Open(Driving); }); }
@@ -809,8 +848,8 @@ void AYerevanMenu::DrawMapKeys()
 	if (bMark)
 	{
 		const FVector2f T = OnMap(V, Mark); Pin(T.X, T.Y, FLinearColor(.02f, .022f, .028f, 1), 1.1f); Round(CX - 30, CY - 22, CW + 60, 172 + 60, 40, FLinearColor(0, 0, 0, .45f), true); Round(CX, CY, CW, 172, 26, Plate); bOn |= Over(CX, CY, CW, 172);
-		const float D = float(FVector::Dist2D(Mark, P->GetActorLocation())) / 100; Text(MarkName, CX + 28, CY + 38, Item, Ink(1)); Text(D < 1000 ? FString::Printf(TEXT("%d m away"), FMath::RoundToInt(D)) : FString::Printf(TEXT("%.1f km away"), D / 1000), CX + 28, CY + 72, Small, Ink(.74f));
-		const FVector To = Mark; const FString Name_ = MarkName; if (Button(TEXT("Drive there"), TEXT("Enter"), CX + 24, CY + 98, 214, true) || Hit({ EKeys::Enter, EKeys::Gamepad_FaceButton_Bottom })) { bMark = false; Navigate(To, Name_); Go([this] { Open(Driving); }); }
+		const float D = float(FVector::Dist2D(Mark, Here().GetLocation())) / 100; Text(MarkName, CX + 28, CY + 38, Item, Ink(1)); Text(D < 1000 ? FString::Printf(TEXT("%d m away"), FMath::RoundToInt(D)) : FString::Printf(TEXT("%.1f km away"), D / 1000), CX + 28, CY + 72, Small, Ink(.74f));
+		const FVector To = Mark; const FString Name_ = MarkName; if (Button(TEXT("Drive there"), TEXT("Enter"), CX + 24, CY + 98, 214, true) || Hit({ EKeys::Enter, EKeys::Gamepad_FaceButton_Bottom })) { bMark = false; if (bFly) Spectate(false); Navigate(To, Name_); Go([this] { Open(Driving); }); }
 		else if (Button(TEXT("Teleport"), TEXT("T"), CX + 248, CY + 98, 198, false) || Hit({ EKeys::T, EKeys::Gamepad_FaceButton_Top })) { bMark = false; Go([this, To] { Jump(To); }, true); }
 	}
 	else if (bTarget) { const float X = CX + 60, W2 = CW - 120; if (Button(TEXT("Stop navigation"), TEXT("X"), X, B - 54, W2, false) || Hit({ EKeys::X, EKeys::Gamepad_FaceButton_Left })) { bTarget = false; Way_.Reset(); } }

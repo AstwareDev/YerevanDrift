@@ -52,7 +52,7 @@ void AYerevanMenu::Hold(FGrip& G, const FGrip& Other, float Dt)
 void AYerevanMenu::Cab(float Dt)
 {
 	APawn* P = GetOwningPawn(); APlayerController* PC = GetOwningPlayerController(); const int32 I = Get(TEXT("Car")); if (!P || Seat.Num() < Parts || !Cars.IsValidIndex(I) || !IsValid(Seat[Wheel])) return; const FYerevanCar& Q = Cars[I];
-	UCameraComponent* Cam = nullptr; TArray<UCameraComponent*> All; P->GetComponents(All); for (UCameraComponent* C : All) if (C->GetName().Contains(TEXT("Front"))) Cam = C; USpringArmComponent* Stick = Cam ? Cast<USpringArmComponent>(Cam->GetAttachParent()) : nullptr; const bool bNow = Cam && Cam->IsActive() && !bInGarage;
+	UCameraComponent* Cam = nullptr; TArray<UCameraComponent*> All; P->GetComponents(All); for (UCameraComponent* C : All) if (C->GetName().Contains(TEXT("Front"))) Cam = C; USpringArmComponent* Stick = Cam ? Cast<USpringArmComponent>(Cam->GetAttachParent()) : nullptr; const bool bNow = Cam && Cam->IsActive() && !bInGarage && !bFly;
 	const UChaosWheeledVehicleMovementComponent* M = P->FindComponentByClass<UChaosWheeledVehicleMovementComponent>(); const float Turned = M && M->Wheels.Num() && M->Wheels[0] ? M->Wheels[0]->GetSteerAngle() : 0;
 	const float Want = FMath::Clamp(Turned * Gear, -Most, Most); for (float Left = Dt; Left > 0; Left -= .004f) { const float H = FMath::Min(Left, .004f); HelmV += ((Want - Helm) * 900 - HelmV * 52) * H; HelmV = FMath::Clamp(HelmV, -1300.f, 1300.f); Helm += HelmV * H; if (bNow) for (int32 Nr = 0; Nr < 2; ++Nr) Hold(Grips[Nr], Grips[1 - Nr], H); }  // a wheel with some weight that follows the front wheels without a stop in the middle
 	const FTransform& Base = Q.HelmAt; Seat[Wheel]->SetRelativeTransform(FTransform(FRotator(0, 0, -Helm).Quaternion()) * Base);

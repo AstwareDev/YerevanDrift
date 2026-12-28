@@ -429,10 +429,12 @@ void AYerevanTraffic::Tick(float Dt)
 {
 	Super::Tick(Dt); const float Soon = FMath::Max(.04f, Dt * 1.7f); Dt = FMath::Min(Dt, .05f);  // Soon: a hit has to be seen coming before the picture in which the bodies meet
 	const APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0); const APawn* Pawn = PC ? PC->GetPawn() : nullptr; if (!Pawn) return;
-	FVector Eye; FRotator Rot; PC->GetPlayerViewPoint(Eye, Rot); if (FVector::Dist(Eye, Cam) > 8000) Fresh = 1.5f;  // start or teleport: cars may appear in sight
+	FVector Eye; FRotator Rot; PC->GetPlayerViewPoint(Eye, Rot); const bool bFree = PC->GetViewTarget() != Pawn;
+	if (bFree) { FHitResult H; if (GetWorld()->LineTraceSingleByObjectType(H, Eye, Eye - FVector(0, 0, 200000), FCollisionObjectQueryParams(ECC_WorldStatic))) Eye.Z = FMath::Min(Eye.Z, H.ImpactPoint.Z + 6000); }  // spectator high above: the streets below stay busy
+	if (FVector::Dist(Eye, Cam) > 8000) Fresh = 1.5f;  // start or teleport: cars may appear in sight
 	Cam = Eye; CamFwd = Rot.Vector(); Fresh -= Dt;
 	const USkeletalMeshComponent* Shell = Pawn->FindComponentByClass<USkeletalMeshComponent>(); const FVector Size = Shell ? FVector(Shell->GetLocalBounds().BoxExtent) : FVector::ZeroVector;
-	const double Back = FVector::Dist(Eye, Pawn->GetActorLocation()); const float Leaf = Back > 350 && Back < 3000 ? float(Back) : 0;  // only while the camera hangs behind the car
+	const double Back = FVector::Dist(Eye, Pawn->GetActorLocation()); const float Leaf = !bFree && Back > 350 && Back < 3000 ? float(Back) : 0;  // only while the camera hangs behind the car
 	if (Shared && FMath::Abs(Leaf - LeafNear) > 4) UKismetMaterialLibrary::SetScalarParameterValue(this, Shared, TEXT("LeafNear"), LeafNear = Leaf);
 	Bodies.Reset(); const FBody Me = { Pawn->GetActorLocation(), Pawn->GetActorForwardVector().GetSafeNormal2D(), Pawn->GetVelocity(), FMath::Max(225.f, float(Size.X) - 10), FMath::Max(92.f, float(Size.Y) - 17), -1 }; Bodies.Add(Me);
 	UChaosVehicleMovementComponent* Motor = Pawn->FindComponentByClass<UChaosVehicleMovementComponent>(); Shove = Motor && Motor->GetThrottleInput() > .4f && Me.Vel.Size() < 80 ? Shove + Dt : 0;  // pushes against something
