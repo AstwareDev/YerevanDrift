@@ -54,7 +54,7 @@ namespace
 {
 	const TCHAR* IniSection = TEXT("YerevanDrift");
 	struct FChoice { const TCHAR* Name; int32 Default; };
-	const FChoice Choices[] = { { TEXT("Car"), 0 }, { TEXT("ShowFps"), 0 }, { TEXT("ShowMap"), 1 }, { TEXT("MapArea"), 1 }, { TEXT("Blur"), 1 }, { TEXT("Volume"), 10 }, { TEXT("Engine"), 0 }, { TEXT("Bright"), 5 }, { TEXT("Reflect"), 2 }, { TEXT("Weather"), 2 }, { TEXT("Day"), 0 }, { TEXT("Hour"), 31 }, { TEXT("Traffic"), 2 }, { TEXT("Camera"), 1 }, { TEXT("Handling"), 1 }, { TEXT("Marks"), 1 }, { TEXT("BusRoute"), 0 }, { TEXT("Known"), 0 } };
+	const FChoice Choices[] = { { TEXT("Car"), 0 }, { TEXT("ShowFps"), 0 }, { TEXT("ShowMap"), 1 }, { TEXT("MapArea"), 1 }, { TEXT("Blur"), 1 }, { TEXT("Volume"), 10 }, { TEXT("Engine"), 0 }, { TEXT("Bright"), 5 }, { TEXT("Reflect"), 2 }, { TEXT("Weather"), 2 }, { TEXT("Day"), 0 }, { TEXT("Hour"), 31 }, { TEXT("Traffic"), 2 }, { TEXT("NoCars"), 0 }, { TEXT("Camera"), 1 }, { TEXT("Handling"), 1 }, { TEXT("Marks"), 1 }, { TEXT("BusRoute"), 0 }, { TEXT("Known"), 0 } };
 	bool Kept(const TCHAR* N) { return !FCString::Strcmp(N, TEXT("Car")) || !FCString::Strcmp(N, TEXT("Known")) || !FCString::Strcmp(N, TEXT("BusRoute")); }  // not touched by "Reset to defaults"
 	struct FPaint { const TCHAR* Name; FLinearColor C; float Flake; };
 	const FPaint PaintList[] = {
@@ -103,7 +103,7 @@ void AYerevanMenu::Apply(const FString& S)
 	else if (S == TEXT("Bright")) { if (IConsoleVariable* E = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ExposureOffset"))) E->Set((V - 5) * .22f, ECVF_SetByConsole); }  // as a command it is a cheat, which the shared game ignores
 	else if (S == TEXT("Volume")) Volume();
 	else if (S == TEXT("Marks")) Command(FString::Printf(TEXT("yvn.Marks %d"), V));
-	else if (S == TEXT("Traffic")) Command(FString::Printf(TEXT("yvn.Traffic %d"), V * 20));
+	else if (S == TEXT("Traffic") || S == TEXT("NoCars")) { const int32 No = Get(TEXT("NoCars")); Command(FString::Printf(TEXT("yvn.Traffic %d"), No ? 0 : Get(TEXT("Traffic")) * 20)); Command(FString::Printf(TEXT("yvn.NoCars %d"), No)); }
 	else if (S == TEXT("Reflect") && !GIsEditor)  // the editor would draw all 3800 street mirrors at once
 	{
 		Command(FString::Printf(TEXT("yvn.CarReflections %d"), FMath::Max(0, V - 1))); Command(FString::Printf(TEXT("r.ReflectionCapture.Runtime.Budget %d"), V < 2 ? 8 : V < 4 ? 14 : 20)); Command(V ? TEXT("r.ReflectionCapture.Runtime 1") : TEXT("r.ReflectionCapture.Runtime 0"));
@@ -774,7 +774,8 @@ void AYerevanMenu::DrawSettings()
 	{
 		Option(TEXT("Handling"), TEXT("Handling"), { TEXT("Loose"), TEXT("Normal") }, Y, Get(TEXT("Handling")) ? TEXT("The car grips. The hand brake starts a drift, gas and steering hold it.") : TEXT("For experts: the gas alone breaks the rear loose."));
 		Option(TEXT("Camera"), TEXT("Camera"), { TEXT("Near"), TEXT("Normal"), TEXT("Far") }, Y);
-		Option(TEXT("Traffic"), TEXT("Traffic"), { TEXT("None"), TEXT("Light"), TEXT("Normal"), TEXT("Heavy") }, Y);
+		if (Toggle(TEXT("No cars"), Get(TEXT("NoCars")) > 0, Y, TEXT("Empty streets: no traffic and no parked cars."))) Set(TEXT("NoCars"), !Get(TEXT("NoCars")));
+		if (!Get(TEXT("NoCars"))) Option(TEXT("Traffic"), TEXT("Traffic"), { TEXT("None"), TEXT("Light"), TEXT("Normal"), TEXT("Heavy") }, Y);
 		if (Toggle(TEXT("Skid marks"), Get(TEXT("Marks")) > 0, Y)) Set(TEXT("Marks"), !Get(TEXT("Marks")));
 	}
 	else if (Tab == 4)

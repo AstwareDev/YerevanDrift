@@ -29,6 +29,8 @@ namespace
 		{ TEXT("SM_BH_P_Lamp"), 1, 700, 12 }, { TEXT("SM_BH_P_Pole"), 1, 800, 14 }, { TEXT("SM_BH_P_Bin"), 2, 90, 30 }, { TEXT("SM_BH_P_Dumpster"), 2, 130, 70 }, { TEXT("SM_BH_P_Boll"), 2, 80, 12 }, { TEXT("SM_BH_P_AFrame"), 2, 100, 30 }, { TEXT("SM_BH_P_Scooter"), 2, 110, 40 }, { TEXT("SM_Bench"), 2, 80, 60 }, { TEXT("SM_Bin"), 2, 90, 28 }, { TEXT("SM_Bollard"), 2, 80, 12 } };
 }
 
+static TAutoConsoleVariable<int32> CVarNoCars(TEXT("yvn.NoCars"), 0, TEXT("1: no parked cars."));
+
 bool UYerevanShake::ModifyCamera(float Dt, FMinimalViewInfo& View)
 {
 	Super::ModifyCamera(Dt, View); if (Force < .01f) return false; T += Dt; const float A = Force * Force;
@@ -78,7 +80,7 @@ void AYerevanCrash::Collect()
 	{
 		UInstancedStaticMeshComponent* C = Cast<UInstancedStaticMeshComponent>(Q); if (!C || !C->GetStaticMesh() || C->GetOwner() == this) continue; const FString N = C->GetStaticMesh()->GetName(); if (N.StartsWith(TEXT("SM_TR_"))) C->SetWorldPositionOffsetDisableDistance(6500);  // leaves move only near the camera
 		const FName2* K = nullptr; for (const FName2& W : Known) if (N.StartsWith(W.Start)) { K = &W; break; }
-		if (!K || K->Kind < 0) continue; const int32 S = Sets.Num(); FSet F; F.C = C; F.Kind = EKind(K->Kind); const FBoxSphereBounds B = C->GetStaticMesh()->GetBounds(); F.High = K->Kind < 2 ? float(B.Origin.Z + B.BoxExtent.Z) : K->High; F.Wide = K->Wide; Sets.Add(F);
+		if (!K || K->Kind < 0) continue; const int32 S = Sets.Num(); FSet F; F.C = C; F.Kind = EKind(K->Kind); const FBoxSphereBounds B = C->GetStaticMesh()->GetBounds(); F.High = K->Kind < 2 ? float(B.Origin.Z + B.BoxExtent.Z) : K->High; F.Wide = K->Wide; F.Solid = C->GetCollisionEnabled(); Sets.Add(F);
 		for (int32 I = 0; I < C->GetInstanceCount(); ++I) { FTransform T; if (!C->GetInstanceTransform(I, T, true)) continue; const FVector P = T.GetLocation(); Grid.FindOrAdd(FIntPoint(FMath::FloorToInt(P.X / Cell), FMath::FloorToInt(P.Y / Cell))).Add(Spots.Num()); Spots.Add({ FVector3f(P), S, I, false }); }
 	}
 	UE_LOG(LogCrash, Log, TEXT("things that can be knocked over: %d in %d sets"), Spots.Num(), Sets.Num());
@@ -183,7 +185,7 @@ void AYerevanCrash::Explode(FVector At, float Size)
 	for (FItem& M : Items) if (M.Box) { const FVector To = M.Box->GetComponentLocation() - At; const float F = FMath::Clamp(1 - float(To.Size()) / 1000, 0.f, 1.f); if (F > 0 && To.Size() > 60) { M.Box->SetPhysicsLinearVelocity(M.Box->GetPhysicsLinearVelocity() + (To.GetSafeNormal2D() * 700 + FVector(0, 0, 380)) * F); M.Hurt.Health -= F * .8f; } }
 	for (TActorIterator<AYerevanTraffic> T(GetWorld()); T; ++T) T->Pressure(At, 1000);
 	const FIntPoint G(FMath::FloorToInt(At.X / Cell), FMath::FloorToInt(At.Y / Cell)); TArray<int32> Near; for (int32 X = -1; X < 2; ++X) for (int32 Y = -1; Y < 2; ++Y) if (const TArray<int32>* L = Grid.Find(G + FIntPoint(X, Y))) Near.Append(*L);
-	for (const int32 I : Near) if (!Spots[I].bGone && Sets[Spots[I].Set].Kind != Shadow) { const FVector To = FVector(Spots[I].At) - At; const float R = float(To.Size()), Reach = Sets[Spots[I].Set].Kind == Parked ? 640 : Sets[Spots[I].Set].Kind == Tree ? 330 : 520; if (R < Reach && R > 30) Shoved.Emplace(I, To.GetSafeNormal2D() * 900 * (1.2f - R / Reach)); }  // not at once: this may run while Tick goes through Items
+	for (const int32 I : Near) if (!Spots[I].bGone && Sets[Spots[I].Set].Kind != Shadow && !(bNoCars && Sets[Spots[I].Set].Kind == Parked)) { const FVector To = FVector(Spots[I].At) - At; const float R = float(To.Size()), Reach = Sets[Spots[I].Set].Kind == Parked ? 640 : Sets[Spots[I].Set].Kind == Tree ? 330 : 520; if (R < Reach && R > 30) Shoved.Emplace(I, To.GetSafeNormal2D() * 900 * (1.2f - R / Reach)); }  // not at once: this may run while Tick goes through Items
 }
 
 bool AYerevanCrash::Suffer(FHurt& H, UBoxComponent* Box, UStaticMeshComponent* Mesh, float Knock, float Dt)
@@ -302,6 +304,11 @@ void AYerevanCrash::Cards(float Dt)
 
 void AYerevanCrash::Tick(float Dt)
 {
+	if (const bool bNone = CVarNoCars.GetValueOnGameThread() > 0; bNone != bNoCars)
+	{
+		bNoCars = bNone; for (int32 I = Items.Num() - 1; I >= 0; --I) if (Items[I].Kind == Parked) { Restore(Items[I]); Items.RemoveAtSwap(I); }
+		for (const FSet& F : Sets) if (UInstancedStaticMeshComponent* C = F.C.Get(); C && (F.Kind == Parked || F.Kind == Shadow)) { C->SetVisibility(!bNone); C->SetCollisionEnabled(bNone ? ECollisionEnabled::NoCollision : F.Solid); }
+	}
 	Super::Tick(Dt); const float Soon = FMath::Max(.04f, Dt * 1.7f); Dt = FMath::Min(Dt, .05f); const APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0); APawn* P = PC ? PC->GetPawn() : nullptr; if (!P) return;
 	FRotator R; PC->GetPlayerViewPoint(Cam, R); CamFwd = R.Vector(); const FVector Me = P->GetActorLocation(), V = P->GetVelocity(); const float Fast = float(V.Size()); const USkeletalMeshComponent* Shell = P->FindComponentByClass<USkeletalMeshComponent>(); UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(P->GetRootComponent());
 	if (Shell && Body && Fast > 280)  // what stands in the way of the next two pictures
@@ -309,7 +316,7 @@ void AYerevanCrash::Tick(float Dt)
 		const FVector Size(Shell->GetLocalBounds().BoxExtent), F = P->GetActorForwardVector().GetSafeNormal2D(), S(-F.Y, F.X, 0); const float L = FMath::Max(225.f, float(Size.X)) + 6, W = FMath::Max(92.f, float(Size.Y) - 12) + 4; const FIntPoint G(FMath::FloorToInt(Me.X / Cell), FMath::FloorToInt(Me.Y / Cell)); TArray<int32, TInlineAllocator<16>> Hits;
 		for (int32 X = -1; X < 2; ++X) for (int32 Y = -1; Y < 2; ++Y) if (const TArray<int32>* Q = Grid.Find(G + FIntPoint(X, Y))) for (const int32 I : *Q)
 		{
-			const FSpot& O = Spots[I]; const FSet& T = Sets[O.Set]; if (O.bGone || T.Kind == Shadow) continue; const FVector D = FVector(O.At) - Me; if (FMath::Abs(D.Z) > 260 || D.SizeSquared2D() > FMath::Square(1500.)) continue; const FVector To = D - V * Soon; const float U = float(D | F), A = float(D | S), U2 = float(To | F), A2 = float(To | S);
+			const FSpot& O = Spots[I]; const FSet& T = Sets[O.Set]; if (O.bGone || T.Kind == Shadow || (bNoCars && T.Kind == Parked)) continue; const FVector D = FVector(O.At) - Me; if (FMath::Abs(D.Z) > 260 || D.SizeSquared2D() > FMath::Square(1500.)) continue; const FVector To = D - V * Soon; const float U = float(D | F), A = float(D | S), U2 = float(To | F), A2 = float(To | S);
 			if (T.Kind == Parked)
 			{
 				FTransform W0; UInstancedStaticMeshComponent* C = T.C.Get(); if (!C || !C->GetInstanceTransform(O.I, W0, true)) continue; const FVector E = C->GetStaticMesh()->GetBounds().BoxExtent * W0.GetScale3D(), FO = W0.GetRotation().GetForwardVector().GetSafeNormal2D(), SO(-FO.Y, FO.X, 0); bool bApart = false;

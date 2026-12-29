@@ -85,7 +85,7 @@ private:
 	struct FBit { FVector At, V; float Age = 0, Life = 1, Size = 4, Floor = -1e9f; FVector3f Colour = FVector3f(1, 1, 1); bool bLeaf = false, bEmber = false, bGlass = false, bHot = false; };
 	struct FSpot { FVector3f At; int32 Set = 0, I = 0; bool bGone = false; };
 	enum EKind : uint8 { Tree, Pole, Small, Parked, Shadow };
-	struct FSet { TWeakObjectPtr<UInstancedStaticMeshComponent> C; EKind Kind = Tree; float High = 500, Wide = 25; };
+	struct FSet { TWeakObjectPtr<UInstancedStaticMeshComponent> C; EKind Kind = Tree; float High = 500, Wide = 25; ECollisionEnabled::Type Solid = ECollisionEnabled::NoCollision; };
 	/** One thing off its place: a falling tree or pole, or something loose. */
 	struct FItem { UStaticMeshComponent* Mesh = nullptr; UBoxComponent* Box = nullptr; TArray<int32> Spots; TArray<FTransform> Was; EKind Kind = Tree; FVector Base, Axis, Slide; FQuat Rot; float Angle = 0, Spin = 0, High = 500, T = 0, Lift = 0; bool bDown = false; FHurt Hurt; };
 
@@ -113,7 +113,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> GasSets;  // blast, second blast, small flames, burning car
 	 UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> SparkSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> LeafSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> RingSet;
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps; UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> FireLamps; UPROPERTY() TObjectPtr<UPointLightComponent> RubLamp; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Scrap; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Spare; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Panels; UPROPERTY() TArray<TObjectPtr<class UDecalComponent>> Burns; UPROPERTY() TArray<TObjectPtr<class UAudioComponent>> Crackle;
-	TArray<FCard> Gas; TArray<FBit> Dots; TArray<FVector4> Rings; TArray<FSet> Sets; TArray<FSpot> Spots; TMap<FIntPoint, TArray<int32>> Grid; TArray<FItem> Items; TArray<float> Glow, ScrapT, PanelT; TArray<TPair<TWeakObjectPtr<UStaticMeshComponent>, float>> Hot; TArray<TPair<float, FVector>> Late; TArray<TPair<int32, FVector>> Shoved; bool bDrawn = true;
+	TArray<FCard> Gas; TArray<FBit> Dots; TArray<FVector4> Rings; TArray<FSet> Sets; TArray<FSpot> Spots; TMap<FIntPoint, TArray<int32>> Grid; TArray<FItem> Items; TArray<float> Glow, ScrapT, PanelT; TArray<TPair<TWeakObjectPtr<UStaticMeshComponent>, float>> Hot; TArray<TPair<float, FVector>> Late; TArray<TPair<int32, FVector>> Shoved; bool bDrawn = true, bNoCars = false;
 	float WreckSize = 1400, WreckAt = .33f;  // cm shown by one picture; where the car stands in it
 	TWeakObjectPtr<UPrimitiveComponent> Rubbed; FVector RubAt = FVector::ZeroVector, RubV = FVector::ZeroVector, RubN = FVector::ZeroVector; float RubT = 0, RubOwed = 0, RubGlow = 0;
 	FVector Cam = FVector::ZeroVector, CamFwd = FVector::ForwardVector; int32 NextScrap = 0, NextPanel = 0, NextLamp = 0, NextBurn = 0, Blasts = 0, Knocked = 0, Back = 0;
